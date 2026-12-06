@@ -1,0 +1,13 @@
+{
+  "not": "Kullanıcının kilitleri — AÇIKÇA istemeden değişmez. Değişirse bu dosya da güncellenir (kanca sorar).",
+  "simge": {
+    "docs/eagle-logo.png": "d6a761bb6aeffa3e",
+    "docs/apple-touch-icon.png": "1491a24794763aa5",
+    "docs/icon-192.png": "286f14bfff1d513c",
+    "docs/icon-512.png": "28cbca98f32ae3b5"
+  },
+  "baslik": "<title>EAGLE EYE: kriptoIQ — Kripto Sinyal</title>",
+  "yasak_emoji": [
+    "U+1F916"
+  ]
+}

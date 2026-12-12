@@ -14,6 +14,7 @@ Kardeşler: `~/Desktop/abd-bot` (EAGLE EYE: US IQ — ABD hisse + opsiyon) · `~
 
 # 🔒 KİLİTLER (kullanıcı AÇIKÇA istemedikçe DEĞİŞMEZ)
 - Uygulama simgesi ve logo = kartallı EAGLE EYE logosu (`docs/eagle-logo.png`, `icon-*.png`, `apple-touch-icon.png`) · robot emojisi yasak (yerine 🦾) · yazı tipi/tema kullanıcı istemeden değişmez. `.claude/kilit.json` + `hooks/kilit.mjs` + `tools/check.mjs`.
+- 🛡 Dış kod kilidi (`.claude/hooks/dis-kod.mjs`, bist-bot ile aynı): dış kod (başka depo, gist, web, notebook) yalnız okunur; `curl … | sh` yasak. Paket kurma, dış depo/kod indirme, içe aktarma, kalıcı Mac değişikliği, `.env`/gizli anahtar okuma, anahtarı gerçek işlem ucuna (Binance) gönderme, kilit/ayar/iş akışı değişikliği kullanıcıya sorulur. Veri indirmek serbest. Kilidi gevşetmek yalnız kullanıcı onayıyla.
 
 # Beceri kuralları (zorunlu — kullanıcı söylemese de)
 - Çok maddeli / büyük istek → ÖNCE is-plani

@@ -34,3 +34,15 @@ test("haber: yalnız https bağlantı, etiket ve kaçış çözümü", () => {
   const x = rss('<item><title><![CDATA[Bitcoin &amp; Solana]]></title><link>https://a.b/c</link><pubDate>Sun, 20 Dec 2026 10:00:00 GMT</pubDate></item><item><title>kotu</title><link>javascript:1</link><pubDate>Sun, 20 Dec 2026 10:00:00 GMT</pubDate></item>', "K");
   assert.equal(x.length, 1); assert.equal(x[0].b, "Bitcoin & Solana"); assert.deepEqual(x[0].c, ["BTC", "SOL"]);
 });
+import { kademeli, utBot, fincan, sayiTamam } from "../docs/core/motor.mjs";
+import { dagitim } from "../docs/core/etiket.mjs";
+test("kademeli gölge: +1R ve +2R çeyrekleri aynı mumda, sonra başa baş stop", () => {
+  const G = { o: [100, 100, 104], h: [101, 105, 104], l: [99, 99.5, 99], c: [100, 104, 100], ema21: [90, 90, 90] }, r = kademeli(G, 0, 1);
+  assert.ok(Math.abs(r.getiri - (0.25 * 0.02 + 0.25 * 0.04)) < 1e-12); assert.equal(r.j, 2);
+});
+test("sayı denetçisi, UT Bot, fincan, dağıtım/takip günü çalışır", () => {
+  const m = seri(700, 3), G = hesapla(m); assert.ok(sayiTamam(G, 500)); const H = { ...G, c: G.c.map((v, i) => (i === 500 ? v * 3 : v)) }; assert.ok(!sayiTamam(H, 500));
+  let u = 0; for (let i = 300; i < 700; i++) u += utBot(G, i) ? 1 : 0; assert.ok(u > 0 && u < 400);
+  const c = [...Array(100).fill(100), ...Array.from({ length: 40 }, (_, k) => 100 - k * 0.6), ...Array.from({ length: 40 }, (_, k) => 76 + k * 0.6), ...Array(10).fill(99)]; assert.ok(fincan(c, c.length - 1));
+  const b = Array.from({ length: 30 }, (_, i) => ({ c: 100 - i, q: 1 + i })); assert.ok(dagitim(b).dist >= 5); b.push({ c: 80, q: 100 }); assert.equal(typeof dagitim(b).ftd, "boolean");
+});

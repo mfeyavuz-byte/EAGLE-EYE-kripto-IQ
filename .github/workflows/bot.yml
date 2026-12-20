@@ -43,6 +43,7 @@ jobs:
           IT: tools/it.sh
           TG_TOKEN: ${{ secrets.TG_TOKEN }}
           TG_CHAT: ${{ secrets.TG_CHAT }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           BILDIRIM_BILGI: ${{ vars.BILDIRIM_BILGI }}
         run: node bot/run.mjs
       - name: Zinciri sürdür

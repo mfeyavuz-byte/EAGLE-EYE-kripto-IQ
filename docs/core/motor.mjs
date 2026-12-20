@@ -22,7 +22,7 @@ export function hesapla(m) {
   return {
     t: m.map(x => x.t), o, h, l, c, q, ema21: ema(c, 21), ema50: ema(c, 50), ema200: ema(c, 200), rsi: rsi(c), macd: macd(c), atr: atr(h, l, c),
     bb, dar: bb.u.map((u, i) => u != null && kc.u[i] != null && u < kc.u[i] && bb.l[i] > kc.l[i]),
-    adx: adx(h, l, c).adx, st: supertrend(h, l, c), tepe55: oncekiTepe(h, 55), hacim20: sma(q, 20),
+    adx: adx(h, l, c).adx, atr10: atr(h, l, c, 10), st: supertrend(h, l, c), tepe55: oncekiTepe(h, 55), hacim20: sma(q, 20),
   };
 }
 
@@ -34,7 +34,9 @@ const KURAL = {
   SIKISMA: (G, i) => G.dar[i - 1] && !G.dar[i] && G.c[i] > G.bb.m[i] && G.macd.hist[i] > 0 && G.macd.hist[i] > G.macd.hist[i - 1],
 };
 
-export const uyanlar = (G, i) => (i < ISINMA || !(G.atr[i] > 0) ? [] : Object.keys(KURAL).filter(k => KURAL[k](G, i)));
+// Sayı denetçisi (eğitim kuralı 10): sıfır/NaN fiyat ya da > %80 tek mum değişimi (token takası, bozuk veri) → sinyal yok
+export const sayiTamam = (G, i) => G.c[i] > 0 && G.c[i - 1] > 0 && Number.isFinite(G.atr[i]) && Math.abs(G.c[i] / G.c[i - 1] - 1) <= 0.8;
+export const uyanlar = (G, i) => (i < ISINMA || !(G.atr[i] > 0) || !sayiTamam(G, i) ? [] : Object.keys(KURAL).filter(k => KURAL[k](G, i)));
 
 // Seviyeler: canlıda giriş = anlık fiyat, ölçümde = sonraki mumun açılışı
 export const plan = (giris, a) => ({ giris, stop: giris - CIKIS.STOP * a, hedef: giris + CIKIS.HEDEF * a, r: CIKIS.HEDEF / CIKIS.STOP });
@@ -52,6 +54,34 @@ export function yurut(G, g, a, tip) {
     if (tip === "IZ") { tepe = Math.max(tepe, G.c[j]); stop = Math.max(stop, tepe - CIKIS.IZ * a); }
   }
   return null;
+}
+
+// Kademeli kâr alma GÖLGESİ (eğitim kuralı 8; gerçek çıkışı değiştirmez): %25 +1R'de (stop başa baş), %25 +2R'de, kalan EMA21 altı kapanışta. R = 2 ATR.
+export function kademeli(G, g, a) {
+  const giris = G.o[g], R = CIKIS.STOP * a; let stop = giris - R, kalan = 1, top = 0, k = 0;
+  if (!(stop > 0)) return null;
+  for (let j = g; j < G.c.length && j < g + CIKIS.IZ_MUM; j++) {
+    if (G.l[j] <= stop) { const px = j > g ? Math.min(G.o[j], stop) : stop; return { getiri: top + kalan * (px / giris - 1), j }; }
+    for (const [hedef, pay] of [[giris + R, 0.25], [giris + 2 * R, 0.25]].slice(k)) if (G.h[j] >= hedef) { top += pay * (Math.max(G.o[j], hedef) / giris - 1); kalan -= pay; k++; stop = Math.max(stop, giris); }
+    if (k && G.ema21[j] != null && G.c[j] < G.ema21[j]) return { getiri: top + kalan * (G.c[j] / giris - 1), j };
+  }
+  return g + CIKIS.IZ_MUM <= G.c.length ? { getiri: top + kalan * (G.c[g + CIKIS.IZ_MUM - 1] / giris - 1), j: g + CIKIS.IZ_MUM - 1 } : null;
+}
+
+// Heikin-Ashi + UT Bot (anahtar 1, ATR 10, HA kaynak) + EMA 8 > 21 (eğitim kuralı 9) — giriş/stop GERÇEK fiyattan kalır
+export function utBot(G, i, key = 1, n = 10) {
+  if (i < 30) return false; let ho = G.o[0], hc = (G.o[0] + G.h[0] + G.l[0] + G.c[0]) / 4, st = hc, po = ho, pc = hc;
+  for (let j = 1; j <= i; j++) { po = ho; pc = hc; hc = (G.o[j] + G.h[j] + G.l[j] + G.c[j]) / 4; ho = (po + pc) / 2; const L = key * (G.atr10?.[j] ?? G.atr[j] ?? 0);
+    st = hc > st && pc > st ? Math.max(st, hc - L) : hc < st && pc < st ? Math.min(st, hc + L) : hc > st ? hc - L : hc + L; }
+  const e8 = ema(G.c.slice(0, i + 1), 8)[i]; return hc > st && hc > ho && e8 > G.ema21[i];
+}
+
+// Fincan-kulp (eğitim kuralı 11, günlük kapanışlar)
+export function fincan(c, i) {
+  if (i < 120) return false; const a = Math.max(0, i - 260); let L = a; for (let j = a; j <= i - 40; j++) if (c[j] > c[L]) L = j;
+  let R = -1; for (let j = i - 25; j <= i - 5; j++) if (j > L && (R < 0 || c[j] > c[R])) R = j; if (R < 0 || R - L < 35 || c[R] < c[L] * 0.95) return false;
+  let B = L; for (let j = L; j <= R; j++) if (c[j] < c[B]) B = j; const d = 1 - c[B] / c[L]; if (d < 0.12 || d > 0.5) return false;
+  let hl = Infinity; for (let j = R; j <= i; j++) hl = Math.min(hl, c[j]); return hl >= c[R] * 0.85 && hl >= c[B] + 0.5 * (c[L] - c[B]) && c[i] >= c[R] * 0.97;
 }
 
 // Rejim: BTC günlük kapanışları → uyarı ekler, sinyali silmez

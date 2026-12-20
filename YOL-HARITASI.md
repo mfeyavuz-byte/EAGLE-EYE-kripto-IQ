@@ -36,9 +36,9 @@ Hedef: 7/24 canlı Binance verisiyle çalışan, ölçülmüş kurallarla anlık
 | 2b Ölçüm, 2. tur | ✅ 11 portföy kuralında geçen yok; BTC trend filtresi düşüşü yarıya indirdi ama kanıtlanmadı → ℹ️ (`research/SONUC-TUR2.md`) |
 | 3 Canlı Site | ✅ https://mfeyavuz-byte.github.io/EAGLE-EYE-kripto-IQ/ |
 | 4 7/24 Bot | ✅ `.github/workflows/bot.yml` zinciri, durum `durum` dalında |
-| 5 Bildirim | ✅ kod hazır; Telegram için TG_TOKEN + TG_CHAT sırlarını kullanıcı ekler |
-| 6 Portföy ve Kâğıt Kasa | ✅ kâğıt kasa, trade takibi, pozisyon hesabı |
-| 7 Sıfır Toplam ve Eğitim Kuralları | ✅ 12 etiket; işe yarayıp yaramadıkları canlı karnede ölçülür |
+| 5 Bildirim | ✅ site bildirimi + Telegram + ntfy; sırları (TG_TOKEN, TG_CHAT ya da NTFY_TOPIC) kullanıcı ekler |
+| 6 Portföy ve Kâğıt Kasa | ✅ kâğıt kasa (30 sonuçtan sonra ¼ Kelly, tavan %5), kademeli kâr alma gölgesi, trade takibi, pozisyon hesabı |
+| 7 Sıfır Toplam ve Eğitim Kuralları | ✅ 12 eğitim kuralı (uzama, yeniden giriş, sert düşüş, büyük olay, dağıtım/takip günü, RS, swing profili, kademeli gölge, UT Bot, sayı denetçisi, fincan-kulp, dolar) + 8 sıfır toplam (spread, stop avı, funding + açık pozisyon, kalabalık, haber kovalama, Kelly, aşınma, oynak saat); hepsi etiket, karnede ölçülür |
 | 8 Haber ve Yapay Zekâ | ✅ haber + yerel özet; yapay zekâ yorumu kullanıcının anahtarıyla |
 | 9 Cila | ✅ telefon görünümü, sağlık ekranı, haftalık ölçüm |
 

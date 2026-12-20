@@ -67,7 +67,7 @@ test("evren: stabil / kaldıraçlı dışarıda, JUP ve SYRUP içeride", () => {
 test("mum işleme: güncelle, ekle, eskiyi yok say, boşluğu bildir", () => {
   const m = (t, c, kapali = false) => ({ t, c, kapali }), d = [m(0, 1)];
   assert.equal(mumIsle(d, m(0, 2), "15m"), "guncel"); assert.equal(d[0].c, 2);
-  assert.equal(mumIsle(d, m(9e5, 3), "15m"), "yeni"); assert.ok(d[0].kapali);
+  mumIsle(d, m(0, 2, true), "15m"); assert.equal(mumIsle(d, m(9e5, 3), "15m"), "yeni"); assert.equal(mumIsle([m(0, 1)], m(9e5, 3), "15m"), "bosluk");
   assert.equal(mumIsle(d, m(0, 9), "15m"), "eski"); assert.equal(mumIsle(d, m(4 * 9e5, 4), "15m"), "bosluk"); assert.equal(d.length, 3);
   assert.equal(mumYap([0, "1", "2", "0.5", "1.5", "10", 5, "15"], 6).kapali, true);
 });

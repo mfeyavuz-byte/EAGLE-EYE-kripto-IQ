@@ -24,3 +24,13 @@ test("RS 1–99, etiketler, geri taramada sonuçlanan işlem listelenmez", () =>
   const e = etiketle(G, 599, s, { gun: m, btc: m, rs: 90, fng: 10, funding: 0.001, spread: 0.01 }); for (const k of ["spread", "funding", "rs80", "korku"]) assert.ok(e.includes(k)); assert.ok(dagitimGunu(m) >= 0);
   for (const x of tara("X", "4h", m, 10)) { assert.ok(x.yas < 10); if (x.kesin && x.yas) assert.equal(yurut(G, x.i + 1, x.atr, "HEDEF"), null); }
 });
+import { gonderilir } from "../bot/bildir.mjs";
+import { rss } from "../bot/haber.mjs";
+test("bildirim: kanıtsız varsayılan kapalı, 6 saat kuralı, gece yalnız kanıtlı", () => {
+  const gunduz = Date.UTC(2026, 0, 1, 10), gc = Date.UTC(2026, 0, 1, 22), k = { coin: "X", tf: "4h", kanit: true }, b = { ...k, kanit: false };
+  assert.ok(gonderilir(k, {}, gc)); assert.ok(!gonderilir(b, {}, gunduz)); assert.ok(gonderilir(b, {}, gunduz, true)); assert.ok(!gonderilir(b, {}, gc, true)); assert.ok(!gonderilir(k, { X: gunduz - 36e5 }, gunduz));
+});
+test("haber: yalnız https bağlantı, etiket ve kaçış çözümü", () => {
+  const x = rss('<item><title><![CDATA[Bitcoin &amp; Solana]]></title><link>https://a.b/c</link><pubDate>Sun, 20 Dec 2026 10:00:00 GMT</pubDate></item><item><title>kotu</title><link>javascript:1</link><pubDate>Sun, 20 Dec 2026 10:00:00 GMT</pubDate></item>', "K");
+  assert.equal(x.length, 1); assert.equal(x[0].b, "Bitcoin & Solana"); assert.deepEqual(x[0].c, ["BTC", "SOL"]);
+});

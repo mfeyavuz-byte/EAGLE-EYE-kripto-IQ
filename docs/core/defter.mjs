@@ -12,6 +12,7 @@ function kasaKapat(D, id, net) { const K = D.kasa, i = K.poz.findIndex(p => p.id
 export function isle(D, coin, tf, seri, etiketci = null) {
   const m = seri.at(-1)?.kapali ? seri : seri.slice(0, -1), ac = [], kap = [], anahtar = `${coin}|${tf}`; if (m.length < 2) return { ac, kap };
   const ik = m.length - 1, once = D.son[anahtar]; if (once >= m[ik].t) return { ac, kap };
+  if (once == null) { D.son[anahtar] = m[ik].t; return { ac, kap }; }   // ilk görülen coin: geriye dönük giriş yok
   const G = hesapla(m), yer = new Map(m.map((x, i) => [x.t, i]));
   const kapat = i => { for (const a of D.acik.filter(a => a.coin === coin && a.tf === tf)) {
     const g = yer.get(a.t0), sil = () => { D.acik.splice(D.acik.indexOf(a), 1); };
@@ -22,7 +23,7 @@ export function isle(D, coin, tf, seri, etiketci = null) {
     const k = { ...a, cikis: r.cikis, t1: m[r.j].t + TF_MS[tf], neden: r.neden, net, R: r.R }; D.kapali.unshift(k); if (D.kapali.length > 400) D.kapali.length = 400; kap.push(k);
     say(D.karne, `${tf}|${a.kurulum}`, net, r.R); for (const e of a.et || []) say(D.etiket, `${e}|1`, net, r.R); for (const e of a.etyok || []) say(D.etiket, `${e}|0`, net, r.R);
   } };
-  let bas = once == null ? ik : m.findIndex(x => x.t > once); if (bas < 0) bas = ik;
+  let bas = m.findIndex(x => x.t > once); if (bas < 0) bas = ik;
   for (let i = bas; i <= ik; i++) {
     kapat(i);
     for (const k of uyanlar(G, i)) {

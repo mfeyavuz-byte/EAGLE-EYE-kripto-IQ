@@ -1,0 +1,52 @@
+name: 7/24 Bot
+
+# Zincir: tur ~5,5 saat sürer; bitince kendini yeniden başlatır. Zamanlayıcı bekçidir (zincir koparsa 20 dk içinde kurar; çalışan tur varken sırada bekler).
+on:
+  schedule:
+    - cron: "7,27,47 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["bot/**", "docs/core/**", ".github/workflows/bot.yml"]
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: bot
+  cancel-in-progress: false
+
+jobs:
+  bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Birim testleri (bozuk kodla çalışma)
+        run: npm test
+      - name: Durum dalını hazırla
+        run: |
+          git config --global user.name "kriptoIQ bot"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          set +e; git ls-remote --exit-code origin refs/heads/durum > /dev/null; rc=$?; set -e
+          if [ $rc -eq 0 ]; then git fetch --depth=1 origin durum:durum && git worktree add durum durum
+          elif [ $rc -eq 2 ]; then git worktree add --orphan -b durum durum
+          else echo "::error::durum dalı okunamadı"; exit 1; fi
+      - name: Döngü
+        env:
+          DURUM_DIR: durum
+          SURE_DK: "330"
+          IT: tools/it.sh
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT: ${{ secrets.TG_CHAT }}
+          BILDIRIM_BILGI: ${{ vars.BILDIRIM_BILGI }}
+        run: node bot/run.mjs
+      - name: Zinciri sürdür
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run bot.yml --repo "$GITHUB_REPOSITORY" --ref main

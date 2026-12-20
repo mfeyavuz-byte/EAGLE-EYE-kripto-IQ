@@ -1,5 +1,5 @@
 // EAGLE EYE: kriptoIQ — arayüz. Fiyat ve sinyal cihazda canlı hesaplanır (core/); defter, kasa, haber bottan gelir (durum dalı).
-import { Akis, evren, mumlar, spread, tabanOf, evrenMi } from "./core/veri.mjs";
+import { Akis, enHizli, evren, mumlar, spread, tabanOf, evrenMi } from "./core/veri.mjs";
 import { hesapla, tara, rejim, KURULUMLAR, rsPuan, rsSirala, KANIT, plan } from "./core/motor.mjs";
 import { ETIKET, etiketle, dagitimGunu } from "./core/etiket.mjs";
 import { kelly, kasaDeger, KASA } from "./core/defter.mjs";
@@ -179,6 +179,7 @@ $("#gq").addEventListener("keydown", e => { if (e.key === "Enter") { const a = $
 async function basla() {
   ust(); ciz(true); rozet(); const top_ = () => document.documentElement.style.setProperty("--toph", $(".top").offsetHeight + "px"); top_(); addEventListener("resize", top_);
   yanlar("fng", "glob", "fund", "cg", "olcum", "bot");
+  await enHizli();
   for (let k = 0; !S.E.length; k++) { try { S.E = await evren({ enCok: innerWidth < 700 ? 40 : 60 }); } catch { $("#st").textContent = "bağlantı yok"; $("#st").className = "pill err"; await new Promise(r => setTimeout(r, Math.min(30000, 2000 * 2 ** k))); } }
   for (const x of S.E) S.F.set(x.s, { s: x.s, c: x.fiyat, o: x.fiyat / (1 + x.deg), q: x.hacim }); serit(); ciz();
   let say = 0; const top = S.E.length * 4, gec = new Map();

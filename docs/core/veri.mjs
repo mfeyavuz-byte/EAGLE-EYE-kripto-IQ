@@ -4,6 +4,9 @@ export const REST = ["https://data-api.binance.vision", "https://api.binance.com
 export const WS = ["wss://data-stream.binance.vision", "wss://stream.binance.com:9443"];
 export const TF_MS = { "15m": 9e5, "1h": 36e5, "4h": 144e5, "1d": 864e5 };
 
+// En hızlı sunucuyu öne al (Türkiye'de api.binance.com, ABD'deki botta yalnız binance.vision açılır)
+export async function enHizli() { try { const i = await Promise.any(REST.map((u, i) => fetch(u + "/api/v3/ping", { signal: AbortSignal.timeout(6000) }).then(r => { if (!r.ok) throw 0; return i; }))); if (i) { REST.reverse(); WS.reverse(); } } catch {} return REST[0]; }
+
 const bekle = ms => new Promise(r => setTimeout(r, ms));
 export async function iste(yol, { deneme = 4 } = {}) {
   let hata;
@@ -49,7 +52,8 @@ export async function spread(s) { const r = await iste(`/api/v3/ticker/bookTicke
 // Mumu seriye işle (saf): aynı t → günceller, yeni t → ekler, eski t → yok sayar. Arada mum eksikse "bosluk".
 export function mumIsle(seri, m, tf, enCok = 600) {
   const s = seri.at(-1);
-  if (!s || m.t > s.t) { const bosluk = !!s && m.t - s.t > TF_MS[tf]; if (s) s.kapali = true; seri.push(m); if (seri.length > enCok) seri.shift(); return bosluk ? "bosluk" : "yeni"; }
+  if (!s || m.t > s.t) { const bosluk = !!s && (m.t - s.t > TF_MS[tf] || !s.kapali);   // kapanış mesajı kaçtıysa da REST'ten yenile
+    if (s) s.kapali = true; seri.push(m); if (seri.length > enCok) seri.shift(); return bosluk ? "bosluk" : "yeni"; }
   if (m.t === s.t) { if (s.kapali && !m.kapali) return "eski"; Object.assign(s, m); return "guncel"; }
   return "eski";
 }
@@ -62,9 +66,9 @@ export class Akis {
   async yukle(s, tf) { const d = await mumlar(s, tf, this.gecmisMum); this.seri.set(s + tf, d); this.olay.mum?.(s, tf, d, true); }
   async doldur() {
     const is = this.semboller.flatMap(s => this.tfler.map(tf => [s, tf]));
-    await Promise.all(Array.from({ length: 8 }, async () => { for (let x; (x = is.shift());) { try { await this.yukle(...x); } catch (e) { this.olay.hata?.(x[0], x[1], e); } } }));
+    await Promise.all(Array.from({ length: 10 }, async () => { for (let x; (x = is.shift());) { try { await this.yukle(...x); } catch (e) { this.olay.hata?.(x[0], x[1], e); } } }));
   }
-  async baslat() { this.olay.durum?.("yükleniyor"); await this.doldur(); this.baglan(); this.bekci = setInterval(() => { if (this.ws && Date.now() - this.sonMesaj > 30000) this.ws.close(); }, 10000); }
+  async baslat() { this.baglan(); this.bekci = setInterval(() => { if (this.ws && Date.now() - this.sonMesaj > 30000) this.ws.close(); }, 10000); await this.doldur(); }
   baglan() {
     if (this.kapat) return;
     const w = (this.ws = new WebSocket(WS[this.k % WS.length] + "/stream")); this.sonMesaj = Date.now();

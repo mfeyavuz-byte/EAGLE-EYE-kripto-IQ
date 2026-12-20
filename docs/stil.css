@@ -160,3 +160,5 @@
   /* Koyu tema (isteğe bağlı, ayardan; varsayılan açık tema kilitli ve değişmedi) */
   html[data-tema="koyu"] { --bg: #121413; --card: #1b1e1c; --card2: rgba(255,255,255,.05); --line: #2c302d; --tx: #ecefec; --mut: rgba(236,239,236,.6); --pist2: rgba(155,205,157,.18); --soft: #171a18; --field: #1b1e1c; --hdr: rgba(18,20,19,.96); --shadow: rgba(0,0,0,.4); color-scheme: dark; }
   html[data-tema="koyu"] .cbox canvas { filter: invert(.92) hue-rotate(180deg); } html[data-tema="koyu"] .cmod button.on { color: #121413; }
+  .isi { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; } .isk { border-radius: 10px; padding: 10px; color: #fff; display: flex; flex-direction: column; gap: 2px; } .isk b { font-size: 13px; } .isk span { font-size: 17px; font-weight: 700; } .isk small { opacity: .85; }
+  .bar { height: 8px; border-radius: 99px; background: linear-gradient(90deg, #f7931a, #e2e2e2, #387744); margin: 8px 0 4px; position: relative; } .bar i { position: absolute; top: -3px; bottom: -3px; width: 3px; background: var(--tx); border-radius: 2px; } 

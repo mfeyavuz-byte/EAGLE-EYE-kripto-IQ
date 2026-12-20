@@ -10,7 +10,10 @@ export const MALIYET = 0.003, KASA = { BAS: 10000, PAY: 0.05, ENCOK: 15, TF: ["4
 export const bos = t => ({ v: 1, bas: t, son: {}, acik: [], kapali: [], karne: {}, golge: {}, etiket: {}, kasa: { nakit: KASA.BAS, poz: [], islem: 0, egri: [] } });
 
 const say = (T, k, net, R) => { const x = (T[k] ??= { n: 0, kaz: 0, net: 0, R: 0 }); x.n++; if (net > 0) x.kaz++; x.net += net; x.R += R; };
-function kasaAl(D, a) { const K = D.kasa; if (!KASA.TF.includes(a.tf) || K.poz.length >= KASA.ENCOK || K.poz.some(p => p.coin === a.coin)) return; const x = D.karne[`${a.tf}|${a.kurulum}`], pay = x?.n >= 30 ? kelly(x) : KASA.PAY; if (!pay) return;   // ≥ 30 sonuçtan sonra ¼ Kelly (eksi karnede 0 → alınmaz)
+function kasaAl(D, a) { const K = D.kasa; if (!KASA.TF.includes(a.tf) || K.poz.length >= KASA.ENCOK || K.poz.some(p => p.coin === a.coin)) return;
+  // korelasyon sınırı: aynı kümeden (r > 0,8) en çok 2 pozisyon
+  if (typeof D.kor === "function" && K.poz.filter(p => (D.kor(a.coin, p.coin) ?? 0) > 0.8).length >= 2) return;
+  const x = D.karne[`${a.tf}|${a.kurulum}`], pay = x?.n >= 30 ? kelly(x) : KASA.PAY; if (!pay) return;   // ≥ 30 sonuçtan sonra ¼ Kelly (eksi karnede 0 → alınmaz)
   const deger = K.nakit + K.poz.reduce((s, p) => s + p.tutar, 0), tutar = Math.min(K.nakit, deger * pay); if (tutar < 10) return; K.nakit -= tutar; K.poz.push({ id: a.id, coin: a.coin, tf: a.tf, kurulum: a.kurulum, t: a.t0, giris: a.giris, stop: a.stop, hedef: a.hedef, tutar }); }
 function kasaKapat(D, id, net) { const K = D.kasa, i = K.poz.findIndex(p => p.id === id); if (i < 0) return; K.nakit += K.poz[i].tutar * (1 + net); K.islem++; K.poz.splice(i, 1); }
 

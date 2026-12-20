@@ -1,0 +1,41 @@
+// Sinyal defteri + canlı karne + kâğıt kasa — saf. Kural ölçümle aynı: sinyal mumu kapanır, sonraki açılıştan giriş, HEDEF çıkışı, maliyet %0,30.
+// Yeniden başlamaya dayanıklı: her coin|tf için son işlenen mum tutulur, aradaki kapanışlar sırayla işlenir.
+import { hesapla, uyanlar, yurut, plan, KANIT } from "./motor.mjs";
+import { TF_MS } from "./veri.mjs";
+export const MALIYET = 0.003, KASA = { BAS: 10000, PAY: 0.05, ENCOK: 15, TF: ["4h", "1d"] };
+export const bos = t => ({ v: 1, bas: t, son: {}, acik: [], kapali: [], karne: {}, etiket: {}, kasa: { nakit: KASA.BAS, poz: [], islem: 0, egri: [] } });
+
+const say = (T, k, net, R) => { const x = (T[k] ??= { n: 0, kaz: 0, net: 0, R: 0 }); x.n++; if (net > 0) x.kaz++; x.net += net; x.R += R; };
+function kasaAl(D, a) { const K = D.kasa; if (!KASA.TF.includes(a.tf) || K.poz.length >= KASA.ENCOK || K.poz.some(p => p.coin === a.coin)) return; const deger = K.nakit + K.poz.reduce((s, p) => s + p.tutar, 0), tutar = Math.min(K.nakit, deger * KASA.PAY); if (tutar < 10) return; K.nakit -= tutar; K.poz.push({ id: a.id, coin: a.coin, tf: a.tf, kurulum: a.kurulum, t: a.t0, giris: a.giris, stop: a.stop, hedef: a.hedef, tutar }); }
+function kasaKapat(D, id, net) { const K = D.kasa, i = K.poz.findIndex(p => p.id === id); if (i < 0) return; K.nakit += K.poz[i].tutar * (1 + net); K.islem++; K.poz.splice(i, 1); }
+
+export function isle(D, coin, tf, seri, etiketci = null) {
+  const m = seri.at(-1)?.kapali ? seri : seri.slice(0, -1), ac = [], kap = [], anahtar = `${coin}|${tf}`; if (m.length < 2) return { ac, kap };
+  const ik = m.length - 1, once = D.son[anahtar]; if (once >= m[ik].t) return { ac, kap };
+  const G = hesapla(m), yer = new Map(m.map((x, i) => [x.t, i]));
+  const kapat = i => { for (const a of D.acik.filter(a => a.coin === coin && a.tf === tf)) {
+    const g = yer.get(a.t0), sil = () => { D.acik.splice(D.acik.indexOf(a), 1); };
+    if (g == null) { if (a.t0 < m[0].t) { sil(); kasaKapat(D, a.id, 0); } continue; }   // geçmişi kaybolan işlem karneye girmez
+    if (a.giris !== m[g].o) { const p = D.kasa.poz.find(p => p.id === a.id); Object.assign(a, plan(m[g].o, a.atr)); if (p) Object.assign(p, { giris: a.giris, stop: a.stop, hedef: a.hedef }); }
+    const r = yurut(G, g, a.atr, "HEDEF"); if (!r || r.j > i) continue;
+    const net = r.getiri - MALIYET; sil(); kasaKapat(D, a.id, net);
+    const k = { ...a, cikis: r.cikis, t1: m[r.j].t + TF_MS[tf], neden: r.neden, net, R: r.R }; D.kapali.unshift(k); if (D.kapali.length > 400) D.kapali.length = 400; kap.push(k);
+    say(D.karne, `${tf}|${a.kurulum}`, net, r.R); for (const e of a.et || []) say(D.etiket, `${e}|1`, net, r.R); for (const e of a.etyok || []) say(D.etiket, `${e}|0`, net, r.R);
+  } };
+  let bas = once == null ? ik : m.findIndex(x => x.t > once); if (bas < 0) bas = ik;
+  for (let i = bas; i <= ik; i++) {
+    kapat(i);
+    for (const k of uyanlar(G, i)) {
+      if (D.acik.some(a => a.coin === coin && a.tf === tf && a.kurulum === k)) continue;
+      const t0 = G.t[i] + TF_MS[tf], giris = i < ik ? G.o[i + 1] : seri[i + 1]?.o ?? G.c[i]; if (i < ik && G.t[i + 1] !== t0) continue;
+      const a = { id: `${coin}|${tf}|${k}|${G.t[i]}`, coin, tf, kurulum: k, kanit: KANIT.has(`${tf}|${k}`), t: G.t[i], t0, atr: G.atr[i], ...plan(giris, G.atr[i]) }; if (!(a.stop > 0)) continue;
+      if (etiketci) { const e = etiketci(G, i, a); a.et = e.var; a.etyok = e.yok; }
+      D.acik.push(a); kasaAl(D, a); ac.push(a);
+    }
+  }
+  D.son[anahtar] = m[ik].t;
+  return { ac, kap };
+}
+export function kasaDeger(D, fiyat) { return D.kasa.nakit + D.kasa.poz.reduce((s, p) => s + p.tutar * (fiyat(p.coin) > 0 ? fiyat(p.coin) / p.giris : 1), 0); }
+// ¼ Kelly (tavan %5): yalnız ≥ 30 sonuçlu ve artıda olan kurulumda
+export function kelly(x) { if (!x || x.n < 30 || x.net <= 0) return 0; const p = x.kaz / x.n, b = 1.5; return Math.max(0, Math.min(0.05, (p - (1 - p) / b) / 4)); }

@@ -63,12 +63,21 @@ export function rejim(gunlukKapanis) {
   return { durum: "KARARSIZ", not: "BTC yönü net değil" };
 }
 
+// Canlı tarama: son `geri` KAPALI mumda oluşan ve hâlâ açık (stop/hedef/süre dolmamış) + şu an OLUŞAN (kapanmadı, kesinleşmedi) kurulumlar
 // sapma = fiyat sinyalden bu yana kaç ATR uzaklaştı (büyükse giriş kaçmış / sinyal bozulmuş)
-// Canlı tarama: son KAPALI mumda oluşan + şu an OLUŞAN (kapanmadı, kesinleşmedi) kurulumlar
-export function tara(coin, tf, mumlar) {
+export function tara(coin, tf, mumlar, geri = 1, G = null) {
   if (mumlar.length < ISINMA + 2) return [];
-  const G = hesapla(mumlar), n = mumlar.length - 1, canli = !mumlar[n].kapali, ik = canli ? n - 1 : n, px = G.c[n], out = [];
-  const ekle = (i, kesin) => { for (const k of uyanlar(G, i)) out.push({ id: `${coin}|${tf}|${k}|${G.t[i]}`, coin, tf, kurulum: k, kanit: KANIT.has(`${tf}|${k}`), kesin, t: G.t[i], fiyat: px, atr: G.atr[i], sapma: (px - G.c[i]) / G.atr[i], ...plan(kesin ? G.c[i] : px, G.atr[i]) }); };
-  ekle(ik, true); if (canli) ekle(n, false);
+  G ??= hesapla(mumlar); const n = mumlar.length - 1, canli = !mumlar[n].kapali, ik = canli ? n - 1 : n, px = G.c[n], out = [], var_ = new Set();
+  const ekle = (i, kesin) => { for (const k of uyanlar(G, i)) {
+    if (var_.has(k)) continue; var_.add(k);
+    if (kesin && i < n && yurut(G, i + 1, G.atr[i], "HEDEF")) continue;   // çoktan sonuçlandı
+    out.push({ id: `${coin}|${tf}|${k}|${G.t[i]}`, coin, tf, kurulum: k, kanit: KANIT.has(`${tf}|${k}`), kesin, i, t: G.t[i], yas: ik - i, fiyat: px, atr: G.atr[i], sapma: (px - G.c[i]) / G.atr[i], ...plan(kesin ? (i < n ? G.o[i + 1] : G.c[i]) : px, G.atr[i]) });
+  } };
+  for (let i = ik; i > ik - geri; i--) ekle(i, true);
+  if (canli) ekle(n, false);
   return out;
 }
+
+// Göreli güç: ağırlıklı getiri (son çeyrek ×2) → evrende 1–99
+export function rsPuan(c) { const n = c.length - 1, b = k => (n - k >= 0 ? c[n] / c[n - k] - 1 : null), x = [b(63), b(63), b(126), b(189), b(252)].filter(v => v != null); return x.length ? x.reduce((a, v) => a + v, 0) / x.length : null; }
+export function rsSirala(puan) { const L = Object.entries(puan).filter(([, v]) => v != null).sort((a, b) => a[1] - b[1]); return Object.fromEntries(L.map(([k], i) => [k, L.length < 2 ? 50 : Math.round(1 + 98 * i / (L.length - 1))])); }

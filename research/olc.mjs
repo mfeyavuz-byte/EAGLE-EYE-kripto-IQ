@@ -1,5 +1,5 @@
 // Walk-forward ölçüm — tanımlar ve eşikler: research/ON-KAYIT-2026-12-20.md. Çalıştır: node research/olc.mjs [1d 4h 1h 15m]
-// Veri önbelleği VERI_DIR (varsayılan: geçici klasör). Çıktı: research/sonuc/olcum.json + ekrana özet.
+// Veri önbelleği VERI_DIR (varsayılan: geçici klasör). Çıktı: docs/veri/olcum.json + ekrana özet.
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,7 +8,7 @@ import { iste, gecmis, evrenMi, TF_MS } from "../docs/core/veri.mjs";
 import { hesapla, uyanlar, yurut, KURULUMLAR, ISINMA } from "../docs/core/motor.mjs";
 import { sma } from "../docs/core/gosterge.mjs";
 
-const GUN = 864e5, SON = Date.UTC(2026, 11, 20), BAS = { "1d": Date.UTC(2018, 0, 1), "4h": Date.UTC(2020, 0, 1), "1h": Date.UTC(2023, 0, 1), "15m": Date.UTC(2025, 6, 1) };
+const GUN = 864e5, SON = process.env.SON ? Date.parse(process.env.SON) : Date.UTC(2026, 11, 20), BAS = { "1d": Date.UTC(2018, 0, 1), "4h": Date.UTC(2020, 0, 1), "1h": Date.UTC(2023, 0, 1), "15m": Date.UTC(2025, 6, 1) };
 const MALIYET = 0.003, HACIM = 1e7, TIP = ["HEDEF", "IZ"], DIR = process.env.VERI_DIR || join(tmpdir(), "kriptoiq-veri"); mkdirSync(DIR, { recursive: true });
 const tfler = process.argv.slice(2).length ? process.argv.slice(2) : ["1d", "4h", "1h", "15m"], KOK = new URL(".", import.meta.url).pathname;
 
@@ -84,5 +84,5 @@ for (const x of S) x.gecer = x.nT >= 30 && x.te >= 0.005 && x.kazT >= 0.52 && x.
 const y = v => v == null ? "—" : (v * 100).toFixed(2);
 console.log("tf  kurulum/çıkış    n(test) | öğr% test% kaz% KF  R | BTC farkı | üçlük% | boğa/ayı% | p");
 for (const x of S) console.log(`${x.gecer ? "✅" : "· "} ${x.tf.padEnd(3)} ${(x.k + "/" + x.tip).padEnd(14)} ${x.n}(${x.nT}) | ${y(x.og)} ${y(x.te)} ${((x.kazT || 0) * 100).toFixed(0)} ${x.kfT?.toFixed(2)} ${x.R?.toFixed(2)} | ${y(x.btcT)} | ${x.ucluk.map(y).join("/")} | ${y(x.boga)}/${y(x.ayi)} | ${x.p.toFixed(3)}${x.bh ? "*" : ""}`);
-mkdirSync(KOK + "sonuc", { recursive: true });
-writeFileSync(KOK + "sonuc/olcum.json", JSON.stringify({ tarih: "2026-12-20", maliyet: MALIYET, hacim: HACIM, evren: hepsi.length, sonuc: S }, (k, v) => (typeof v === "number" && !Number.isInteger(v) ? +v.toFixed(5) : v), 1));
+const CIKTI = KOK + "../docs/veri/olcum.json", once = existsSync(CIKTI) ? JSON.parse(readFileSync(CIKTI, "utf8")) : {};
+writeFileSync(CIKTI, JSON.stringify({ ...once, tarih: new Date(SON).toISOString().slice(0, 10), maliyet: MALIYET, hacim: HACIM, evren: hepsi.length, sonuc: S }, (k, v) => (typeof v === "number" && !Number.isInteger(v) ? +v.toFixed(5) : v), 1));

@@ -1,5 +1,5 @@
 // EAGLE EYE: kriptoIQ SW — v1 (kripto ayrı bot, default crypto sayfası)
-const CACHE = 'kriptoiq-v8';
+const CACHE = 'kriptoiq-v9';
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
@@ -18,7 +18,7 @@ self.addEventListener('fetch', (e) => {
   if (u.origin !== self.location.origin) return;
   // HTML/manifest/sw: NETWORK-FIRST → her zaman güncel sürüm
   if (e.request.mode === 'navigate' || u.pathname === '/' ||
-      u.pathname.endsWith('.html') || u.pathname.endsWith('manifest.json') || u.pathname.endsWith('sw.js')) {
+      /\.(html|mjs|css)$/.test(u.pathname) || u.pathname.endsWith('olcum.json') || u.pathname.endsWith('/') || u.pathname.endsWith('manifest.json') || u.pathname.endsWith('sw.js')) {
     e.respondWith(
       fetch(e.request).then(r => {
         if (r.ok) { const c = r.clone(); caches.open(CACHE).then(cc => cc.put(e.request, c)).catch(()=>{}); }
@@ -37,4 +37,10 @@ self.addEventListener('fetch', (e) => {
       return r;
     }))
   );
+});
+
+// Bildirime dokununca ilgili coin sayfasını aç
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close(); const h = e.notification.data || '';
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(L => L.length ? L[0].focus().then(c => c.navigate('./' + h)) : self.clients.openWindow('./' + h)));
 });

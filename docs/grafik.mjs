@@ -1,0 +1,38 @@
+// Mum grafiği (bağımlılık yok): mum + EMA 21/50/200 + Bollinger, hacim, RSI · sürükle = kaydır, tekerlek / iki parmak = yakınlaştır, üstüne gel / bas = artı imleç
+export class Grafik {
+  constructor(kutu, fmt) {
+    this.kutu = kutu; this.fmt = fmt; kutu.innerHTML = '<canvas></canvas><div class="lgd"></div>'; this.cv = kutu.firstChild; this.lg = kutu.lastChild; this.n = innerWidth < 600 ? 70 : 120; this.sag = 0; this.im = null; this.p = new Map();
+    const c = this.cv, kos = () => { cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(() => this.ciz()); };
+    c.onwheel = e => { e.preventDefault(); this.yakin(e.deltaY > 0 ? 1.12 : 0.89); kos(); };
+    c.onpointerdown = e => { this.p.set(e.pointerId, e.offsetX); if (e.pointerType === "mouse") c.setPointerCapture(e.pointerId); this.im = [e.offsetX, e.offsetY]; kos(); };
+    c.onpointermove = e => { const o = this.p.get(e.pointerId); if (this.p.size === 2 && o != null) { const A = [...this.p.entries()], d0 = Math.abs(A[0][1] - A[1][1]); this.p.set(e.pointerId, e.offsetX); const B = [...this.p.values()], d1 = Math.abs(B[0] - B[1]); if (d1 > 8 && d0 > 8) this.yakin(d0 / d1); } else if (o != null) { const dx = e.offsetX - o, w = this.bw || 6; if (Math.abs(dx) >= w) { const k = Math.trunc(dx / w); this.kay(k); this.p.set(e.pointerId, o + k * w); } } this.im = [e.offsetX, e.offsetY]; kos(); };
+    c.onpointerup = c.onpointercancel = e => { this.p.delete(e.pointerId); if (e.pointerType !== "mouse") this.im = null; kos(); }; c.onpointerleave = e => { this.p.delete(e.pointerId); this.im = null; kos(); };
+    this.ro = new ResizeObserver(kos); this.ro.observe(kutu);
+  }
+  yakin(k) { this.n = Math.max(20, Math.min(this.G ? this.G.c.length : 500, Math.round(this.n * k) || 20)); this.kay(0); }
+  kay(k) { this.sag = Math.max(0, Math.min(Math.max(0, (this.G?.c.length || 0) - this.n), this.sag + k)); }
+  veri(G, seviye = [], gun = false) { this.G = G; this.sev = seviye; this.gun = gun; this.ciz(); }
+  sil() { this.ro.disconnect(); cancelAnimationFrame(this.raf); }
+  ciz() {
+    const G = this.G, c = this.cv, W = c.clientWidth, H = c.clientHeight; if (!G || !W) return; const dpr = devicePixelRatio || 1; if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+    const x = c.getContext("2d"); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H); x.font = '11px "Mona Sans", sans-serif';
+    const son = G.c.length - this.sag, bas = Math.max(0, son - this.n), say = son - bas, PX = 62, w = (W - PX) / (say + 1.5), hP = H * 0.66, hV = H * 0.11, yR = hP + hV + 10, hR = H - yR - 20; this.bw = w; const X = i => (i - bas + 0.75) * w;
+    let hi = -Infinity, lo = Infinity, mv = 0; for (let i = bas; i < son; i++) { hi = Math.max(hi, G.h[i]); lo = Math.min(lo, G.l[i]); mv = Math.max(mv, G.q[i]); }
+    for (const s of this.sev) if (s.y > lo * 0.8 && s.y < hi * 1.2) { hi = Math.max(hi, s.y); lo = Math.min(lo, s.y); }
+    const pay = (hi - lo) * 0.06 || hi * 0.01; hi += pay; lo -= pay; const Y = v => 22 + (hP - 26) * (hi - v) / (hi - lo);
+    x.textAlign = "left"; x.lineWidth = 1; for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * (k + 0.5) / 5, y = Y(v); x.strokeStyle = "#efefef"; x.beginPath(); x.moveTo(0, y); x.lineTo(W - PX, y); x.stroke(); x.fillStyle = "rgba(35,31,32,.55)"; x.fillText(this.fmt(v), W - PX + 5, y + 4); }
+    const cizgi = (a, renk, kal = 1.3, f = Y) => { x.strokeStyle = renk; x.lineWidth = kal; x.beginPath(); let b = false; for (let i = bas; i < son; i++) { if (a[i] == null) { b = false; continue; } const y = f(a[i]); b ? x.lineTo(X(i), y) : x.moveTo(X(i), y); b = true; } x.stroke(); };
+    x.save(); x.beginPath(); x.rect(0, 0, W - PX, hP); x.clip();
+    cizgi(G.bb.u, "rgba(10,49,97,.18)", 1); cizgi(G.bb.l, "rgba(10,49,97,.18)", 1);
+    for (let i = bas; i < son; i++) { const yk = G.c[i] >= G.o[i], r = yk ? "#387744" : "#d54d4d", g = Math.max(1, w * 0.68); x.strokeStyle = x.fillStyle = r; x.lineWidth = 1; x.beginPath(); x.moveTo(X(i), Y(G.h[i])); x.lineTo(X(i), Y(G.l[i])); x.stroke(); const a = Y(Math.max(G.o[i], G.c[i])), b = Y(Math.min(G.o[i], G.c[i])); x.fillRect(X(i) - g / 2, a, g, Math.max(1, b - a)); }
+    cizgi(G.ema21, "#e0a030"); cizgi(G.ema50, "#0996c7"); cizgi(G.ema200, "#7a4fb5", 1.6); x.restore();
+    for (let i = bas; i < son; i++) { x.fillStyle = G.c[i] >= G.o[i] ? "rgba(56,119,68,.35)" : "rgba(213,77,77,.35)"; const h = mv ? hV * G.q[i] / mv : 0; x.fillRect(X(i) - w * 0.34, hP + hV - h, Math.max(1, w * 0.68), h); }
+    const YR = v => yR + hR * (100 - v) / 100; x.strokeStyle = "#e6e6e6"; for (const v of [30, 70]) { x.beginPath(); x.moveTo(0, YR(v)); x.lineTo(W - PX, YR(v)); x.stroke(); x.fillStyle = "rgba(35,31,32,.5)"; x.fillText("RSI " + v, W - PX + 5, YR(v) + 4); } cizgi(G.rsi, "#224729", 1.3, YR);
+    const etk = (y, yazi, renk, kesik) => { if (y < 14 || y > hP) return; x.strokeStyle = renk; x.setLineDash(kesik ? [5, 4] : []); x.lineWidth = 1; x.beginPath(); x.moveTo(0, y); x.lineTo(W - PX, y); x.stroke(); x.setLineDash([]); x.fillStyle = renk; x.fillRect(W - PX, y - 8, PX, 16); x.fillStyle = "#fff"; x.fillText(yazi, W - PX + 4, y + 4); };
+    for (const s of this.sev) { etk(Y(s.y), this.fmt(s.y), s.renk, true); x.fillStyle = s.renk; if (Y(s.y) > 14 && Y(s.y) < hP) x.fillText(s.ad, 6, Y(s.y) - 4); }
+    etk(Y(G.c.at(-1)), this.fmt(G.c.at(-1)), G.c.at(-1) >= G.o.at(-1) ? "#387744" : "#d54d4d", true);
+    x.fillStyle = "rgba(35,31,32,.55)"; x.textAlign = "center"; const adim = Math.ceil(say / Math.max(2, Math.floor((W - PX) / 90))); for (let i = son - 1 - ((adim / 2) | 0); i > bas; i -= adim) x.fillText(new Date(G.t[i]).toLocaleString("tr-TR", this.gun ? { day: "2-digit", month: "short", year: "2-digit" } : { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }), Math.max(40, Math.min(W - PX - 40, X(i))), H - 5);
+    let j = son - 1; if (this.im) { j = Math.max(bas, Math.min(son - 1, Math.round(this.im[0] / w - 0.75) + bas)); x.strokeStyle = "rgba(35,31,32,.35)"; x.setLineDash([3, 3]); x.beginPath(); x.moveTo(X(j), 0); x.lineTo(X(j), H - 18); x.stroke(); x.setLineDash([]); x.textAlign = "left"; if (this.im[1] < hP) etk(this.im[1], this.fmt(lo + (hi - lo) * (1 - (this.im[1] - 22) / (hP - 26))), "#231f20", true); }
+    const f = v => (v == null ? "—" : this.fmt(v)); this.lg.textContent = `A ${f(G.o[j])}  Y ${f(G.h[j])}  D ${f(G.l[j])}  K ${f(G.c[j])}  ${((G.c[j] / G.o[j] - 1) * 100).toFixed(2)}%  ·  RSI ${G.rsi[j]?.toFixed(0) ?? "—"}`;
+  }
+}

@@ -1,5 +1,5 @@
 // EAGLE EYE: kriptoIQ SW — v1 (kripto ayrı bot, default crypto sayfası)
-const CACHE = 'kriptoiq-v10';
+const CACHE = 'kriptoiq-v11';
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
@@ -20,7 +20,7 @@ self.addEventListener('fetch', (e) => {
   if (e.request.mode === 'navigate' || u.pathname === '/' ||
       /\.(html|mjs|css)$/.test(u.pathname) || u.pathname.endsWith('olcum.json') || u.pathname.endsWith('/') || u.pathname.endsWith('manifest.json') || u.pathname.endsWith('sw.js')) {
     e.respondWith(
-      fetch(e.request).then(r => {
+      fetch(e.request, { cache: 'no-cache' }).then(r => {   // tarayıcı ön belleği eski sürümle karışmasın
         if (r.ok) { const c = r.clone(); caches.open(CACHE).then(cc => cc.put(e.request, c)).catch(()=>{}); }
         return r;
       }).catch(() => caches.match(e.request))

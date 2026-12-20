@@ -1108,5 +1108,153 @@
    "bh": false,
    "gecer": false
   }
- ]
+ ],
+ "tur2": {
+  "not": "Son dönem: 20.05.2023 sonrası · yalnız spot · işlem başına maliyet %0,15",
+  "sonuc": [
+   {
+    "k": "BTC",
+    "ad": "BTC al-tut",
+    "taban": true,
+    "yil": 0.1691,
+    "sh": 0.5675,
+    "dd": -0.6545,
+    "ogSh": 0.545,
+    "p": null,
+    "gecer": false
+   },
+   {
+    "k": "EVREN",
+    "ad": "Evren eşit ağırlık",
+    "taban": true,
+    "yil": -0.4937,
+    "sh": -0.5615,
+    "dd": -0.9631,
+    "ogSh": 0.3927,
+    "p": null,
+    "gecer": false
+   },
+   {
+    "k": "BTC200",
+    "ad": "BTC, 200 gün ortalaması üstündeyken",
+    "taban": false,
+    "yil": 0.2458,
+    "sh": 0.7944,
+    "dd": -0.3201,
+    "ogSh": 0.6657,
+    "p": 0.2962,
+    "gecer": false
+   },
+   {
+    "k": "BTCKADEME",
+    "ad": "BTC kademeli trend (20/65/150/200)",
+    "taban": false,
+    "yil": 0.237,
+    "sh": 0.8442,
+    "dd": -0.2863,
+    "ogSh": 0.8951,
+    "p": 0.2594,
+    "gecer": false
+   },
+   {
+    "k": "MOM30",
+    "ad": "30 gün momentum, ilk 10",
+    "taban": false,
+    "yil": -0.7383,
+    "sh": -1.1788,
+    "dd": -0.996,
+    "ogSh": 0.3562,
+    "p": 1,
+    "gecer": false
+   },
+   {
+    "k": "MOM90",
+    "ad": "90 gün momentum, ilk 10",
+    "taban": false,
+    "yil": -0.6611,
+    "sh": -0.9133,
+    "dd": -0.99,
+    "ogSh": 0.374,
+    "p": 1,
+    "gecer": false
+   },
+   {
+    "k": "RS",
+    "ad": "Göreli güç, ilk 10",
+    "taban": false,
+    "yil": -0.6492,
+    "sh": -0.8897,
+    "dd": -0.9843,
+    "ogSh": 0.4027,
+    "p": 0.9998,
+    "gecer": false
+   },
+   {
+    "k": "MOM30F",
+    "ad": "30 gün momentum + BTC filtresi",
+    "taban": false,
+    "yil": -0.5822,
+    "sh": -0.8332,
+    "dd": -0.9747,
+    "ogSh": 0.7328,
+    "p": 0.9963,
+    "gecer": false
+   },
+   {
+    "k": "MOM90F",
+    "ad": "90 gün momentum + BTC filtresi",
+    "taban": false,
+    "yil": -0.4689,
+    "sh": -0.5415,
+    "dd": -0.9471,
+    "ogSh": 0.6479,
+    "p": 0.9833,
+    "gecer": false
+   },
+   {
+    "k": "RSF",
+    "ad": "Göreli güç + BTC filtresi",
+    "taban": false,
+    "yil": -0.4511,
+    "sh": -0.5111,
+    "dd": -0.9238,
+    "ogSh": 0.5738,
+    "p": 0.9828,
+    "gecer": false
+   },
+   {
+    "k": "MOM90FV",
+    "ad": "90 gün momentum + filtre, oynaklık ağırlıklı",
+    "taban": false,
+    "yil": -0.3343,
+    "sh": -0.2721,
+    "dd": -0.9182,
+    "ogSh": 0.7106,
+    "p": 0.9538,
+    "gecer": false
+   },
+   {
+    "k": "MOM90FF",
+    "ad": "90 gün momentum + filtre, yüksek funding elenir",
+    "taban": false,
+    "yil": -0.4562,
+    "sh": -0.5427,
+    "dd": -0.9427,
+    "ogSh": 0.6366,
+    "p": 0.9833,
+    "gecer": false
+   },
+   {
+    "k": "DUSUKF",
+    "ad": "En düşük funding 10 + BTC filtresi",
+    "taban": false,
+    "yil": -0.5991,
+    "sh": -1.0916,
+    "dd": -0.9714,
+    "ogSh": 0.6628,
+    "p": 0.9983,
+    "gecer": false
+   }
+  ]
+ }
 }

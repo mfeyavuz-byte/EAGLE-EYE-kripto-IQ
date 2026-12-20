@@ -28,10 +28,16 @@ Hedef: 7/24 canlı Binance verisiyle çalışan, ölçülmüş kurallarla anlık
 8. **Haber ve Yapay Zekâ Yorumu** — kanıt paketinden kısa yorum; anahtar kullanıcıda.
 9. **Cila** — telefon görünümü, hız, çevrimdışı, sağlık ekranı, haftalık yeniden ölçüm.
 
-## Durum
+## Durum (2026-12-20)
 | Adım | Durum |
 |---|---|
-| 1 Canlı Çekirdek | ✅ 2026-12-20 |
-| 2 Ölçüm, 1. tur | ✅ ölçüldü: 48 denemede geçen yok → kurallar ℹ️ bilgi (`research/SONUC-2026-12-20.md`) |
-| 2b Ölçüm, 2. tur | sırada: coinler arası momentum, BTC trend filtresi, funding; yeni ön kayıtla |
-| 3–9 | sırada |
+| 1 Canlı Çekirdek | ✅ |
+| 2 Ölçüm, 1. tur | ✅ 48 denemede geçen yok → kurallar ℹ️ bilgi (`research/SONUC-2026-12-20.md`) |
+| 2b Ölçüm, 2. tur | ⏳ portföy kuralları (`research/ON-KAYIT-TUR2.md`) |
+| 3 Canlı Site | ✅ https://mfeyavuz-byte.github.io/EAGLE-EYE-kripto-IQ/ |
+| 4 7/24 Bot | ✅ `.github/workflows/bot.yml` zinciri, durum `durum` dalında |
+| 5 Bildirim | ✅ kod hazır; Telegram için TG_TOKEN + TG_CHAT sırlarını kullanıcı ekler |
+| 6 Portföy ve Kâğıt Kasa | ✅ kâğıt kasa, trade takibi, pozisyon hesabı |
+| 7 Sıfır Toplam ve Eğitim Kuralları | ✅ 12 etiket; işe yarayıp yaramadıkları canlı karnede ölçülür |
+| 8 Haber ve Yapay Zekâ | ✅ haber + yerel özet; yapay zekâ yorumu kullanıcının anahtarıyla |
+| 9 Cila | ✅ telefon görünümü, sağlık ekranı, haftalık ölçüm |

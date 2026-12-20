@@ -1,7 +1,7 @@
 promptu yazan kişinin çok başarılı bir trader olduğunu, tüm grafikleri ve indikatörleri anlayabildiğini, en sade en şık ve en düzgün işleri istediğini, en iyi sonuçları alacak kod ve trade motoruna sahip olmak istediğini bilmeli.
 
 # EAGLE EYE: kriptoIQ (kriptopara-bot)
-Kripto (Binance spot) canlı sinyal + karar motoru. Tek sayfa PWA: `docs/` (GitHub Pages → main /docs). Motorun tek kaynağı `docs/core/` (site, bot ve ölçüm aynı dosyayı kullanır); yol haritası `YOL-HARITASI.md`. Eski `docs/index.html` bist-bot derlemesidir, kaynağı orada silindi → `tools/esitle.sh` artık çalışmaz.
+Kripto (Binance spot) canlı sinyal + karar motoru. Tek sayfa PWA: `docs/` (GitHub Pages → main /docs). Motorun tek kaynağı `docs/core/` (site, bot ve ölçüm aynı dosyayı kullanır); yol haritası `YOL-HARITASI.md`. Site `docs/app.mjs`, bot `bot/run.mjs` (GitHub Actions zinciri, durum `durum` dalında). Eski ekran `arsiv/`; `tools/esitle.sh` artık çalışmaz.
 Kardeşler: `~/Desktop/abd-bot` (EAGLE EYE: US IQ — ABD hisse + opsiyon) · `~/Desktop/bist-bot` (bistIQ). Kurallar, skill'ler ve öğrenilen hatalar üçünde ortak mantıkla yürür.
 
 # Değişmez talimatlar

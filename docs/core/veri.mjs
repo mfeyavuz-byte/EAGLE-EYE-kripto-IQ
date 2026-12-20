@@ -38,7 +38,7 @@ export async function gecmis(s, tf, bas, son = Date.now()) {
 }
 
 // Sinyal evreni: USDT çifti; stabil, itibari para, altın ve kaldıraçlı token dışarıda
-const DISI = new Set("USDC FDUSD TUSD BUSD USDP DAI USDS SUSD UST USTC USD1 USDE PYUSD XUSD BFUSD RLUSD USDD GUSD FRAX PAX LUSD AEUR EUR EURI GBP AUD TRY BRL RUB UAH NGN BIDR IDRT ZAR PLN RON ARS JPY MXN COP CZK PAXG XAUT WBTC WBETH BNSOL WETH STETH".split(" "));
+const DISI = new Set("U USDC FDUSD TUSD BUSD USDP DAI USDS SUSD UST USTC USD1 USDE PYUSD XUSD BFUSD RLUSD USDD GUSD FRAX PAX LUSD AEUR EUR EURI GBP AUD TRY BRL RUB UAH NGN BIDR IDRT ZAR PLN RON ARS JPY MXN COP CZK PAXG XAUT WBTC WBETH BNSOL WETH STETH".split(" "));
 export const tabanOf = s => s.replace(/USDT$/, "");
 export const evrenMi = s => /^[A-Z0-9]+USDT$/.test(s) && !DISI.has(tabanOf(s)) && !/^[A-Z0-9]{2,}(UP|DOWN|BULL|BEAR)$/.test(tabanOf(s).replace(/^(JUP|SYRUP)$/, "X"));
 export async function evren({ enAzHacim = 1e7, enCok = 80 } = {}) {

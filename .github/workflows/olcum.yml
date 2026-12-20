@@ -1,0 +1,28 @@
+name: Haftalık Ölçüm
+# Kurulumları günlük ve 4 saatlik mumda yeniden ölçer, docs/veri/olcum.json'u günceller. Canlıya alma kararı otomatik DEĞİL (KANIT elle, kullanıcı onayıyla).
+on:
+  schedule:
+    - cron: "15 3 * * 0"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: olcum
+jobs:
+  olcum:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: SON=$(date -u +%F) node research/olc.mjs 1d 4h
+      - name: Kaydet
+        run: |
+          git config user.name "kriptoIQ bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/veri/olcum.json
+          git diff --cached --quiet && exit 0
+          git commit -q -m "📒 Haftalık ölçüm güncellendi"
+          git pull -q --rebase origin main && git push -q origin HEAD:main

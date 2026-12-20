@@ -69,3 +69,18 @@ test("sinyal mührü: zincir doğrulanır, değiştirilen satır yakalanır", as
   const txt = P.muhur.bek.join("\n"); assert.equal(dogrula(txt).n, 3); assert.ok(dogrula(txt).tamam);
   assert.ok(!dogrula(txt.replace("|20|", "|21|")).tamam);
 });
+test("Telegram komutları cevap üretir", async () => {
+  const { cevap } = await import("../bot/komut.mjs"), D = { acik: [{ coin: "ETH", tf: "4h", kurulum: "k", giris: 1, stop: 0.9, hedef: 1.2 }], karne: { "4h|k": { n: 4, kaz: 3, net: 0.04, R: 1 } }, kasa: { nakit: 900, poz: [] } };
+  const x = { F: new Map([["BTC", 46000]]), D, rej: { durum: "RİSK AÇIK", not: "" }, fng: 40, kasa: 1010, KASA_BAS: 1000, ad: k => k.toUpperCase(), alarmlar: [], d24: { BTC: -0.013 } };
+  assert.match(cevap("/btc", x), /BTC 46000 · 24s −%1.3/); assert.match(cevap("/fiyat eth", x), /bulunamadı/); assert.match(cevap("/sinyal", x), /ETH 4h · K/); assert.match(cevap("/karne", x), /%75 kazanan/); assert.match(cevap("/kasa", x), /\+%1.0/); assert.equal(cevap("merhaba", x), null);
+});
+test("HMM, ZigZag/Elliott, uyumsuzluk ve kalite notu", async () => {
+  const { hmm } = await import("../docs/core/hmm.mjs"), { zigzag, elliott } = await import("../docs/core/gosterge.mjs"), { uyumsuz, kaliteNotu } = await import("../docs/core/etiket.mjs");
+  let z = 7; const r = () => ((z = (z * 16807) % 2147483647) / 2147483647 - 0.5); const x = [...Array.from({ length: 300 }, () => 0.004 + r() * 0.02), ...Array.from({ length: 300 }, () => -0.006 + r() * 0.06)];
+  const H = hmm(x, 25); assert.equal(H.durum, 0); assert.ok(Math.abs(H.olas.reduce((a, b) => a + b) - 1) < 1e-9);
+  const yol = [100, 70, 90, 80, 130, 115, 150]; const c = []; for (let k = 0; k < yol.length - 1; k++) for (let j = 0; j < 10; j++) c.push(yol[k] + (yol[k + 1] - yol[k]) * j / 10); c.push(150, 140, 135);
+  assert.equal(zigzag(c, c, 0.08).length >= 5, true); assert.match(elliott(c, c, c, 0.08) || "", /Elliott/);
+  assert.equal(kaliteNotu(["rs80", "korku"]), "A"); assert.equal(kaliteNotu(["spread"]), "C"); assert.equal(kaliteNotu([]), "B");
+  const G = { h: [], l: [], c: [], rsi: [], macd: { line: [] } }; for (let j = 0; j < 60; j++) { const v = j === 40 ? 110 : j === 59 ? 112 : 100; G.h.push(v); G.l.push(v - 5); G.c.push(v); G.rsi.push(j === 40 ? 70 : j === 59 ? 60 : 50); G.macd.line.push(j === 40 ? 2 : j === 59 ? 1 : 0); }
+  assert.deepEqual(uyumsuz(G, 59), ["rsiuyumsuz", "macduyumsuz"]);
+});

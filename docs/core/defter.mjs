@@ -2,6 +2,10 @@
 // Yeniden başlamaya dayanıklı: her coin|tf için son işlenen mum tutulur, aradaki kapanışlar sırayla işlenir.
 import { hesapla, uyanlar, yurut, plan, kademeli, KANIT } from "./motor.mjs";
 import { TF_MS } from "./veri.mjs";
+import { ETIKET } from "./etiket.mjs";
+// İşlem otopsisi: kaybeden işlem neden kaybetti (çıkıştan 3 mum sonra yazılır). stopavi = stop çıktıktan sonraki 3 mumda fiyat girişin üstüne döndü.
+export const OTOPSI = { stopavi: "Stop avı", sure: "Süre doldu, hareket gelmedi", karsi: "Piyasa ters gitti" };
+export function otopsi(k, G, j) { const N = []; if ((k.neden === "stop" || k.neden === "iz") && [1, 2, 3].some(d => G.c[j + d] > k.giris)) N.push("stopavi"); for (const e of k.et || []) if (ETIKET[e]?.[1] < 0) N.push(e); if (k.neden === "süre") N.push("sure"); if (!N.length) N.push("karsi"); return N; }
 export const MALIYET = 0.003, KASA = { BAS: 10000, PAY: 0.05, ENCOK: 15, TF: ["4h", "1d"] };
 export const bos = t => ({ v: 1, bas: t, son: {}, acik: [], kapali: [], karne: {}, golge: {}, etiket: {}, kasa: { nakit: KASA.BAS, poz: [], islem: 0, egri: [] } });
 
@@ -37,6 +41,7 @@ export function isle(D, coin, tf, seri, etiketci = null) {
   }
   // kademeli kâr alma gölgesi: sonuçlanınca bir kez yazılır (gerçek çıkış değişmez)
   D.golge ??= {}; for (const k of D.kapali) { if (k.coin !== coin || k.tf !== tf || k.g !== undefined) continue; const g = yer.get(k.t0); if (g == null) { k.g = null; continue; } const r = kademeli(G, g, k.atr); if (!r || r.j > ik) continue; k.g = r.getiri - MALIYET; say(D.golge, `${tf}|${k.kurulum}`, k.g, 0); }
+  for (const k of D.kapali) { if (k.coin !== coin || k.tf !== tf || k.oto !== undefined || k.net > 0) continue; const j = yer.get(k.t1 - TF_MS[tf]); if (j == null) { k.oto = null; continue; } if (j + 3 > ik) continue; k.oto = otopsi(k, G, j); }
   D.son[anahtar] = m[ik].t;
   return { ac, kap };
 }

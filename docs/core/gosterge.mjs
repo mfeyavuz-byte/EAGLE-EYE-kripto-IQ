@@ -89,3 +89,22 @@ export function oncekiTepe(h, n) {
   }
   return o;
 }
+
+// ZigZag: yüzde eşiğini aşan dönüşlerle tepe/dip noktaları → [{ i, p, tip: "T" | "D" }]
+export function zigzag(h, l, esik = 0.08) {
+  const P = []; let yon = 0, ui = 0, up = h[0], di = 0, dp = l[0];
+  for (let i = 1; i < h.length; i++) {
+    if (h[i] > up) { up = h[i]; ui = i; } if (l[i] < dp) { dp = l[i]; di = i; }
+    if (yon >= 0 && l[i] <= up * (1 - esik) && ui >= di) { P.push({ i: ui, p: up, tip: "T" }); yon = -1; dp = l[i]; di = i; }
+    else if (yon <= 0 && h[i] >= dp * (1 + esik) && di >= ui) { P.push({ i: di, p: dp, tip: "D" }); yon = 1; up = h[i]; ui = i; }
+  }
+  return P;
+}
+// Elliott (yalnız bilgi): son ZigZag noktalarında itki dalgası kuralları (2. dalga başlangıcın altına inmez, 3. en kısa değil, 4. dalga 1. tepeyle çakışmaz)
+export function elliott(h, l, c, esik = 0.08) {
+  const P = zigzag(h, l, esik), s = P.slice(-6), son = c.at(-1);
+  if (s.length === 6 && s[0].tip === "D") { const [d0, t1, d2, t3, d4, t5] = s.map(x => x.p), w1 = t1 - d0, w3 = t3 - d2, w5 = t5 - d4;
+    if (d2 > d0 && d4 > t1 && t3 > t1 && t5 > t3 && w3 >= Math.min(w1, w5)) return "Elliott: 5 dalgalık yükseliş tamamlanmış görünüyor; düzeltme (A-B-C) riski."; }
+  const u = P.slice(-3); if (u.length === 3 && u[0].tip === "D" && u[2].tip === "D" && u[2].p > u[0].p && son > u[1].p) return "Elliott: 1-2 dalgası sonrası 3. dalga başlamış olabilir (en güçlü dalga).";
+  return null;
+}

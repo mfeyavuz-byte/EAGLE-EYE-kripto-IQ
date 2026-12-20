@@ -13,6 +13,8 @@ import { vapid, aboneler } from "./push.mjs";
 import { alarmOku, denetle, alarmMetni } from "../docs/core/alarm.mjs";
 import { createHash } from "node:crypto";
 import { muhurle } from "./muhur.mjs";
+import { hmmBtc } from "../docs/core/hmm.mjs";
+import { cevap } from "./komut.mjs";
 // Alarmlar: depo değişkeni ALARMLAR (ör. "BTC fiyat< 45000; ETH rsi4h< 30"); durum panel.json'a özet anahtarla yazılır, seviyeler açığa çıkmaz
 const AL = alarmOku(process.env.ALARMLAR).map(a => ({ ...a, k: createHash("sha1").update(a.k).digest("hex").slice(0, 10) }));
 
@@ -34,13 +36,13 @@ const dene = async (ad, f) => { try { await f(); } catch (e) { hata++; console.l
 console.log("sunucu", await enHizli()); const E = await evren({ enCok: 80 }), sem = [...new Set([...E.map(x => x.s), "BTCUSDT", ...D.acik.map(a => a.coin + "USDT"), ...AL.map(a => a.c + "USDT")])];
 const A = new Akis({ semboller: sem, gecmisMum: 500, olay: { durum: d => { akis = d; console.log("akış", d); }, hata: (s, tf, e) => { hata++; console.log("mum", s, tf, e.message); }, fiyat: L => { for (const x of L) F.set(tabanOf(x.s), x.c); }, mum: (s, tf, d, k) => { if (k) sira.set(s + tf, [s, tf]); } } });
 const sira = new Map(); let hazir = false, cikti = 0;
-function guncelle() { const b = A.al("BTCUSDT", "1d")?.filter(m => m.kapali); if (b) rej = rejim(b.map(m => m.c)); const p = {}; for (const { s, coin } of E) { const d = A.al(s, "1d"); if (d?.length > 70) p[coin] = rsPuan(d.map(m => m.c)); } rs = rsSirala(p); }
+function guncelle() { const b = A.al("BTCUSDT", "1d")?.filter(m => m.kapali); if (b) { rej = rejim(b.map(m => m.c)); if (Date.now() - (P.hmm?.t || 0) > 36e5) { const h = hmmBtc(b.map(m => m.c)); if (h) P.hmm = { ...h, t: Date.now() }; } } const p = {}; for (const { s, coin } of E) { const d = A.al(s, "1d"); if (d?.length > 70) p[coin] = rsPuan(d.map(m => m.c)); } rs = rsSirala(p); }
 const yok = Object.keys(ETIKET), likit = new Set(E.map(x => x.coin));
 async function bosalt() {
   if (!hazir) return; const ac = [];
   for (const [k, [s, tf]] of sira) { sira.delete(k); const c = tabanOf(s), d = A.al(s, tf); if (!d) continue; const gun = A.al(s, "1d") || [], btc = A.al("BTCUSDT", "1d") || [], son = D.kapali.find(x => x.coin === c && x.neden === "stop");
     // ay. mum işlenirken bugünkü rejim/funding yalnız son mum için doğrudur; geride kalan mumlar etiketsiz sayılır
-    const r = isle(D, c, tf, d, (G, i, a) => { if (Date.now() - a.t0 > 9e5) return { var: [], yok: [] }; const e = etiketle(G, i, { ...a, t: a.t }, { gun, btc, rs: rs[c], fng, funding: fund[c], spread: sp.get(s), sonStop: son && { t: son.t1, giris: son.giris }, haber: P.haber, dxy: P.dxy?.yukari, oiZirve: P.oi?.[c], mcap: P.mcap?.[c] }); return { var: e, yok: yok.filter(x => !e.includes(x)) }; });
+    const r = isle(D, c, tf, d, (G, i, a) => { if (Date.now() - a.t0 > 9e5) return { var: [], yok: [] }; const e = etiketle(G, i, { ...a, t: a.t }, { gun, btc, rs: rs[c], fng, funding: fund[c], spread: sp.get(s), sonStop: son && { t: son.t1, giris: son.giris }, haber: P.haber, hmm: P.hmm?.durum, dxy: P.dxy?.yukari, oiZirve: P.oi?.[c], mcap: P.mcap?.[c] }); return { var: e, yok: yok.filter(x => !e.includes(x)) }; });
     ac.push(...r.ac.filter(a => likit.has(a.coin) && Date.now() - a.t0 < 9e5)); cikti += r.ac.length; }
   for (const a of ac) muhurle(P, a);
   for (const a of ac) if (gonderilir(a, P.bil, Date.now(), BILGI)) { P.bil[a.coin] = Date.now(); await gonder(satir(a, KURULUMLAR[a.kurulum].ad), { url: "#/c/" + a.coin }); }
@@ -56,16 +58,29 @@ let sonAlarm = 0;
 async function alarmlar() { if (!AL.length || Date.now() - sonAlarm < 6e4) return; sonAlarm = Date.now(); P.alarm ??= {};
   const cal = denetle(AL, P.alarm, a => { const d = a.tf ? A.al(a.c + "USDT", a.tf) : null; return { px: F.get(a.c), G: d?.length > 210 ? hesapla(d) : null }; });
   for (const a of cal) await gonder(alarmMetni(a, F.get(a.c)), { url: "#/c/" + a.c }); }
-async function ozet() { const g = new Date(Date.now() + 108e5).toISOString().slice(0, 10), s = new Date(Date.now() + 108e5).getUTCHours(); if (s < 9 || P.ozet === g) return; P.ozet = g; const v = kasaDeger(D, c => F.get(c)), y = D.kapali.filter(k => Date.now() - k.t1 < 864e5); await gonder(`EAGLE EYE: kriptoIQ · günlük özet\n${rej?.durum ?? ""}${fng != null ? ` · korku-açgözlülük ${fng}` : ""}\nAçık sinyal ${D.acik.length} · son 24 saatte kapanan ${y.length} (${y.filter(k => k.net > 0).length} kârlı)\nKâğıt kasa $${v.toFixed(0)} (%${((v / KASA.BAS - 1) * 100).toFixed(1)})`); }
+// 24 saatlik değişim (komutlar ve sabah brifingi için, 10 dk'da bir)
+let d24 = {}; const gunluk24 = async () => { const o = {}, L = new Set(E.map(x => x.s)); for (const x of await iste("/api/v3/ticker/24hr?type=MINI")) if (L.has(x.symbol) && +x.openPrice > 0) o[tabanOf(x.symbol)] = +x.lastPrice / +x.openPrice - 1; d24 = o; };
+// Sabah brifingi (TR 09:00): rejim, gece hareketleri, funding uçları, açık sinyaller, kâğıt kasa
+async function ozet() { const g = new Date(Date.now() + 108e5).toISOString().slice(0, 10), s = new Date(Date.now() + 108e5).getUTCHours(); if (s < 9 || P.ozet === g) return; P.ozet = g; const v = kasaDeger(D, c => F.get(c)), y = D.kapali.filter(k => Date.now() - k.t1 < 864e5), yz = d => `${d >= 0 ? "+" : "−"}%${Math.abs(d * 100).toFixed(1)}`;
+  const H = Object.entries(d24).sort((a, b) => b[1] - a[1]), Fu = Object.entries(fund).filter(([c]) => likit.has(c)).sort((a, b) => b[1] - a[1]), ac = D.acik.slice(-5).map(a => `${a.coin} ${a.tf}`).join(", ");
+  await gonder(`☀️ EAGLE EYE: kriptoIQ · sabah brifingi\n${rej?.durum ?? ""}${fng != null ? ` · korku-açgözlülük ${fng}` : ""}${d24.BTC != null ? ` · BTC 24s ${yz(d24.BTC)}` : ""}\nYükselen: ${H.slice(0, 3).map(([c, d]) => `${c} ${yz(d)}`).join(", ")}\nDüşen: ${H.slice(-3).reverse().map(([c, d]) => `${c} ${yz(d)}`).join(", ")}${Fu.length ? `\nFunding uçları: ${Fu.slice(0, 2).map(([c, f]) => `${c} %${(f * 100).toFixed(3)}`).join(", ")} · ${Fu.slice(-2).map(([c, f]) => `${c} %${(f * 100).toFixed(3)}`).join(", ")}` : ""}\nAçık sinyal ${D.acik.length}${ac ? ` (${ac})` : ""} · son 24 saatte kapanan ${y.length} (${y.filter(k => k.net > 0).length} kârlı)\nKâğıt kasa $${v.toFixed(0)} (%${((v / KASA.BAS - 1) * 100).toFixed(1)})`); }
+// Telegram komutları: yalnız TG_CHAT sohbetinden gelen mesajlara cevap (20 sn'de bir)
+let sonKom = 0;
+async function komutlar() { const T = process.env.TG_TOKEN, C = process.env.TG_CHAT; if (!T || !C || Date.now() - sonKom < 2e4) return; sonKom = Date.now();
+  const j = await js(`https://api.telegram.org/bot${T}/getUpdates?timeout=0&offset=${(P.tgOff || 0) + 1}`); for (const u of j.result || []) { P.tgOff = u.update_id; const m = u.message; if (!m?.text || String(m.chat.id) !== String(C)) continue;
+    const c = cevap(m.text, { F, D, rej, fng, kasa: kasaDeger(D, k => F.get(k)), KASA_BAS: KASA.BAS, ad: k => KURULUMLAR[k]?.ad || k, alarmlar: AL.map(a => alarmMetni(a)), d24 }); if (c) await gonder(c); } }
+// Erken uyarı / şok (ℹ️, sinyal değil): BTC 15 dakikada ≤ −%3 → bildirim, 2 saatte en çok bir kez; site panelde P.sok ile şerit gösterir
+const btcIz = []; async function sok() { const p = F.get("BTC"); if (!(p > 0)) return; const t = Date.now(); btcIz.push([t, p]); while (btcIz.length && t - btcIz[0][0] > 9e5) btcIz.shift(); if (t - btcIz[0][0] < 6e5) return;
+  const d = p / btcIz[0][1] - 1; if (d <= -0.03 && t - (P.sok?.t || 0) > 72e5) { P.sok = { t, d }; await gonder(`⚠️ Piyasa şoku: BTC 15 dakikada ${(d * 100).toFixed(1)}% · yeni alımda temkinli ol (bilgi, sinyal değil)`); } }
 
-const yan = async () => { await dene("korku", async () => { fng = +(await js("https://api.alternative.me/fng/?limit=1")).data[0].value; }); await dene("spread", spreadler); await dene("haber", async () => { const h = await haberler(); if (h.length) P.haber = h; }); await dene("funding", funding); await dene("açık pozisyon", acikPoz); await dene("dolar", dolar); await dene("piyasa değeri", degerler); };
+const yan = async () => { await dene("korku", async () => { fng = +(await js("https://api.alternative.me/fng/?limit=1")).data[0].value; }); await dene("spread", spreadler); await dene("haber", async () => { const h = await haberler(); if (h.length) P.haber = h; }); await dene("funding", funding); await dene("24s", gunluk24); await dene("açık pozisyon", acikPoz); await dene("dolar", dolar); await dene("piyasa değeri", degerler); };
 await yan(); await A.baslat(); console.log(`${sem.length} coin · ${A.seri.size} seri · ${((Date.now() - t0) / 1000) | 0} sn`); if (A.seri.size < sem.length * 2) { console.error("mum verisi gelmedi"); process.exit(1); }
 guncelle(); hazir = true; const eskiRej = P.rej?.durum; await bosalt(); if (eskiRej && rej && eskiRej !== rej.durum) await gonder(`Rejim değişti: ${eskiRej} → ${rej.durum}\n${rej.not}`);
 yaz(); await it(); let sonIt = Date.now(), sonYan = Date.now();
 // main değişince turu temiz bitir → zincir yeni kodla başlar
 const yeniKod = () => new Promise(r => process.env.GITHUB_SHA ? execFile("git", ["ls-remote", "origin", "refs/heads/main"], { timeout: 20000 }, (e, o) => r(!e && !!o && !o.startsWith(process.env.GITHUB_SHA))) : r(false));
 while (Date.now() - t0 < SURE) {
-  await new Promise(r => setTimeout(r, 2000)); await bosalt(); await alarmlar();
+  await new Promise(r => setTimeout(r, 2000)); await bosalt(); await alarmlar(); await sok(); await dene("komut", komutlar);
   if (Date.now() - sonYan > 6e5) { sonYan = Date.now(); await yan(); const e = rej?.durum; guncelle(); if (e && e !== rej?.durum) await gonder(`Rejim değişti: ${e} → ${rej.durum}\n${rej.not}`); await ozet(); }
   if (Date.now() - sonIt > 3e5) { sonIt = Date.now(); await muhurIt(); yaz(); await it(); if (await yeniKod()) { console.log("yeni kod var"); break; } }
 }

@@ -1,5 +1,5 @@
 // EAGLE EYE: kriptoIQ SW — v1 (kripto ayrı bot, default crypto sayfası)
-const CACHE = 'kriptoiq-v7';
+const CACHE = 'kriptoiq-v8';
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
@@ -14,15 +14,8 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
-  // API çağrıları cache'lenmez
-  if (u.host.includes('yahoo.com') || u.host.includes('emailjs.com') ||
-      u.host.includes('binance.com') || u.host.includes('anthropic.com') ||
-      u.host.includes('isyatirim') || u.host.includes('allorigins') ||
-      u.host.includes('corsproxy') || u.host.includes('codetabs') ||
-      u.host.includes('cors.lol') || u.host.includes('cors.eu') ||
-      u.host.includes('yacdn') || u.host.includes('unpkg.com')) {
-    return;
-  }
+  // Yalnız kendi dosyalarımız önbelleğe girer; fiyat, liste, haber (başka adres) her zaman ağdan
+  if (u.origin !== self.location.origin) return;
   // HTML/manifest/sw: NETWORK-FIRST → her zaman güncel sürüm
   if (e.request.mode === 'navigate' || u.pathname === '/' ||
       u.pathname.endsWith('.html') || u.pathname.endsWith('manifest.json') || u.pathname.endsWith('sw.js')) {

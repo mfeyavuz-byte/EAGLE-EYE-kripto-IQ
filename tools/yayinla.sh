@@ -10,6 +10,7 @@ m = re.search(r"kriptoiq-v(\d+)", s)
 if m: s = s.replace(m.group(0), f"kriptoiq-v{int(m.group(1)) + 1}", 1); open(p, "w", encoding="utf-8").write(s); print("sürüm", f"v{int(m.group(1)) + 1}")
 PY
 node tools/check.mjs
+node --test test/*.test.mjs > /dev/null || { echo "❌ test düştü: npm test"; exit 1; }
 git add -A
 git commit -q -m "$T" ${N:+-m "$N"} -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 git log --oneline -1

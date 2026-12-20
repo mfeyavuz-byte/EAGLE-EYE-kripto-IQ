@@ -1,0 +1,89 @@
+// Canlı veri — Binance spot (anahtarsız). REST geçmiş + WebSocket akış; kopunca yeniden bağlanır ve eksik mumu REST'ten tamamlar.
+// Önce data-api.binance.vision (yalnız piyasa verisi, bölge engeli yok), düşerse api.binance.com. Tarayıcı ve Node 22+.
+export const REST = ["https://data-api.binance.vision", "https://api.binance.com"];
+export const WS = ["wss://data-stream.binance.vision", "wss://stream.binance.com:9443"];
+export const TF_MS = { "15m": 9e5, "1h": 36e5, "4h": 144e5, "1d": 864e5 };
+
+const bekle = ms => new Promise(r => setTimeout(r, ms));
+export async function iste(yol, { deneme = 4 } = {}) {
+  let hata;
+  for (let k = 0; k < deneme; k++) {
+    try {
+      const r = await fetch(REST[k % REST.length] + yol, { signal: AbortSignal.timeout(15000) });
+      if (r.ok) return await r.json();
+      hata = new Error(`Binance ${r.status} ${yol.split("?")[0]}`);
+      if (r.status === 400) throw Object.assign(hata, { kalici: true });
+      if (r.status === 429 || r.status === 418) { await bekle(1000 * Math.min(60, +(r.headers.get("retry-after") || 10))); continue; }
+    } catch (e) { hata = e; if (e.kalici) break; }
+    await bekle(400 * 2 ** k);
+  }
+  throw hata;
+}
+
+export const mumYap = (k, simdi = Date.now()) => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5], q: +k[7], kapali: +k[6] < simdi });
+export const mumlar = async (s, tf, limit = 500) => (await iste(`/api/v3/klines?symbol=${s}&interval=${tf}&limit=${limit}`)).map(k => mumYap(k));
+// Uzun geçmiş (ölçüm için): yalnız kapanmış mumlar
+export async function gecmis(s, tf, bas, son = Date.now()) {
+  const out = [];
+  for (let t = bas; t < son;) {
+    const r = await iste(`/api/v3/klines?symbol=${s}&interval=${tf}&startTime=${t}&limit=1000`);
+    for (const k of r) if (+k[6] < son) out.push(mumYap(k, son));
+    if (r.length < 1000) break;
+    t = +r.at(-1)[0] + 1;
+  }
+  return out;
+}
+
+// Sinyal evreni: USDT çifti; stabil, itibari para, altın ve kaldıraçlı token dışarıda
+const DISI = new Set("USDC FDUSD TUSD BUSD USDP DAI USDS SUSD UST USTC USD1 USDE PYUSD XUSD BFUSD RLUSD USDD GUSD FRAX PAX LUSD AEUR EUR EURI GBP AUD TRY BRL RUB UAH NGN BIDR IDRT ZAR PLN RON ARS JPY MXN COP CZK PAXG XAUT WBTC WBETH BNSOL WETH STETH".split(" "));
+export const tabanOf = s => s.replace(/USDT$/, "");
+export const evrenMi = s => /^[A-Z0-9]+USDT$/.test(s) && !DISI.has(tabanOf(s)) && !/^[A-Z0-9]{2,}(UP|DOWN|BULL|BEAR)$/.test(tabanOf(s).replace(/^(JUP|SYRUP)$/, "X"));
+export async function evren({ enAzHacim = 1e7, enCok = 80 } = {}) {
+  const r = await iste("/api/v3/ticker/24hr?type=MINI");
+  return r.filter(x => evrenMi(x.symbol) && +x.quoteVolume >= enAzHacim && +x.lastPrice > 0)
+    .map(x => ({ s: x.symbol, coin: tabanOf(x.symbol), fiyat: +x.lastPrice, deg: +x.lastPrice / +x.openPrice - 1, hacim: +x.quoteVolume })).sort((a, b) => b.hacim - a.hacim).slice(0, enCok);
+}
+// Spread (sıfır toplam kuralı 1): (satış − alış) / orta
+export async function spread(s) { const r = await iste(`/api/v3/ticker/bookTicker?symbol=${s}`), a = +r.askPrice, b = +r.bidPrice; return a > 0 && b > 0 ? (a - b) / ((a + b) / 2) : null; }
+
+// Mumu seriye işle (saf): aynı t → günceller, yeni t → ekler, eski t → yok sayar. Arada mum eksikse "bosluk".
+export function mumIsle(seri, m, tf, enCok = 600) {
+  const s = seri.at(-1);
+  if (!s || m.t > s.t) { const bosluk = !!s && m.t - s.t > TF_MS[tf]; if (s) s.kapali = true; seri.push(m); if (seri.length > enCok) seri.shift(); return bosluk ? "bosluk" : "yeni"; }
+  if (m.t === s.t) { if (s.kapali && !m.kapali) return "eski"; Object.assign(s, m); return "guncel"; }
+  return "eski";
+}
+
+// Canlı akış. olay.mum(s, tf, seri, kapandi) · olay.fiyat([{s, c, o, q}]) · olay.durum("bağlı" | "kopuk" | "yükleniyor")
+export class Akis {
+  constructor({ semboller, tfler = ["15m", "1h", "4h", "1d"], gecmisMum = 500, olay = {} }) { Object.assign(this, { semboller, tfler, gecmisMum, olay }); this.seri = new Map(); this.k = 0; this.kapat = false; this.sonMesaj = 0; }
+  al(s, tf) { return this.seri.get(s + tf); }
+  // REST ten yükle ve bildir: ilk açılışta ve kopma / eksik mum sonrası aynı yol → aradaki kapanışların sinyali kaçmaz
+  async yukle(s, tf) { const d = await mumlar(s, tf, this.gecmisMum); this.seri.set(s + tf, d); this.olay.mum?.(s, tf, d, true); }
+  async doldur() {
+    const is = this.semboller.flatMap(s => this.tfler.map(tf => [s, tf]));
+    await Promise.all(Array.from({ length: 8 }, async () => { for (let x; (x = is.shift());) { try { await this.yukle(...x); } catch (e) { this.olay.hata?.(x[0], x[1], e); } } }));
+  }
+  async baslat() { this.olay.durum?.("yükleniyor"); await this.doldur(); this.baglan(); this.bekci = setInterval(() => { if (this.ws && Date.now() - this.sonMesaj > 30000) this.ws.close(); }, 10000); }
+  baglan() {
+    if (this.kapat) return;
+    const w = (this.ws = new WebSocket(WS[this.k % WS.length] + "/stream")); this.sonMesaj = Date.now();
+    w.onopen = () => {
+      const p = ["!miniTicker@arr", ...this.semboller.flatMap(s => this.tfler.map(tf => `${s.toLowerCase()}@kline_${tf}`))];
+      for (let i = 0; i < p.length; i += 200) setTimeout(() => w.readyState === 1 && w.send(JSON.stringify({ method: "SUBSCRIBE", params: p.slice(i, i + 200), id: i + 1 })), i * 2);   // saniyede ≤ 5 mesaj sınırı
+      this.olay.durum?.("bağlı"); if (this.koptu) { this.koptu = false; this.doldur(); }
+    };
+    w.onmessage = e => { this.sonMesaj = Date.now(); this.k = 0; this.isle(JSON.parse(e.data)); };
+    w.onerror = () => {};
+    w.onclose = () => { if (this.kapat) return; this.koptu = true; this.olay.durum?.("kopuk"); this.k++; setTimeout(() => this.baglan(), Math.min(30000, 500 * 2 ** this.k)); };
+  }
+  isle({ stream, data }) {
+    if (stream === "!miniTicker@arr") return this.olay.fiyat?.(data.filter(x => x.s.endsWith("USDT")).map(x => ({ s: x.s, c: +x.c, o: +x.o, q: +x.q })));
+    const k = data?.k; if (!k) return;
+    const d = this.seri.get(data.s + k.i); if (!d) return;
+    const r = mumIsle(d, { t: k.t, o: +k.o, h: +k.h, l: +k.l, c: +k.c, v: +k.v, q: +k.q, kapali: k.x }, k.i);
+    if (r === "bosluk") this.yukle(data.s, k.i).catch(e => this.olay.hata?.(data.s, k.i, e));
+    else if (r !== "eski") this.olay.mum?.(data.s, k.i, d, k.x);
+  }
+  dur() { this.kapat = true; clearInterval(this.bekci); this.ws?.close(); }
+}

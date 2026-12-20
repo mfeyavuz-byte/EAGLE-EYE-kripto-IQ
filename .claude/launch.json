@@ -3,13 +3,9 @@
   "configurations": [
     {
       "name": "kripto-preview",
-      "runtimeExecutable": "python3",
+      "runtimeExecutable": "node",
       "runtimeArgs": [
-        "-m",
-        "http.server",
-        "8767",
-        "--directory",
-        "docs"
+        "tools/onizle.mjs"
       ],
       "port": 8767
     }

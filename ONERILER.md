@@ -3,11 +3,11 @@ Kaynak: abd-bot ve bist-bot'ta olup kriptoda olmayanlar + kriptoya özgü eksikl
 İşaretler: 🟢 hemen yapılır (gösterim/altyapı, ölçüm gerekmez) · 🔬 önce ölç, sonra aç · 🔑 kullanıcı sır/onay ekler.
 
 ## Önce Bunlar (Önerilen Sıra)
-1. **Gerçek telefon bildirimi (Web Push)** 🟢🔑: site kapalıyken bile sinyal telefona düşer. ABD/BIST'teki `webpush.mjs` aynen taşınır. VAPID anahtarını kullanıcı depo sırrına ekler.
-2. **Fiyat ve gösterge alarmı** 🟢: coin sayfasından "BTC 45.000 altı", "ETH RSI < 30", "SOL EMA 200 üstüne çıktı" kurulur. Bot 20 dakikada bir, site açıkken anlık kontrol eder (ABD `watch.mjs`).
-3. **Altcoin kapısı** 🔬: iki turun en net dersi, test döneminde altcoin evreninin yılda %49 kaybettirmesi. Kurulum sinyallerinin "BTC trend payı ≥ %75 ve ETH/BTC 50 gün ortalaması üstünde" kapısıyla ölçülmesi gerekir. Geçerse en büyük iyileşme bu olur.
-4. **Alıcı-satıcı akışı (CVD)** 🔬: Binance mum verisinde "agresif alıcı hacmi" alanı zaten ücretsiz geliyor, ek istek gerekmez. Kümülatif hacim farkı, fiyatla uyumsuzluğu ve kırılımda alıcı payı (> %55) etiket olarak eklenir.
-5. **Sinyal mührü** 🟢: her sinyal oluştuğu anda özetlenip (hash) `durum` dalına yazılır. Karne geriye dönük düzeltilemez, güvenilirliği kanıtlanır (ABD `seal.mjs`).
+1. ✅ **Gerçek telefon bildirimi (Web Push)** 🟢🔑: site kapalıyken bile sinyal telefona düşer. ABD/BIST'teki `webpush.mjs` aynen taşınır. VAPID anahtarını kullanıcı depo sırrına ekler.
+2. ✅ **Fiyat ve gösterge alarmı** 🟢: coin sayfasından "BTC 45.000 altı", "ETH RSI < 30", "SOL EMA 200 üstüne çıktı" kurulur. Bot 20 dakikada bir, site açıkken anlık kontrol eder (ABD `watch.mjs`).
+3. ❌ **Altcoin kapısı** 🔬 (ölçüldü, 30 denemede geçen yok, `research/SONUC-TUR3.md`): iki turun en net dersi, test döneminde altcoin evreninin yılda %49 kaybettirmesi. Kurulum sinyallerinin "BTC trend payı ≥ %75 ve ETH/BTC 50 gün ortalaması üstünde" kapısıyla ölçülmesi gerekir. Geçerse en büyük iyileşme bu olur.
+4. ✅ **Alıcı-satıcı akışı (CVD)** 🔬 (etiket olarak eklendi, canlı karnede ölçülüyor): Binance mum verisinde "agresif alıcı hacmi" alanı zaten ücretsiz geliyor, ek istek gerekmez. Kümülatif hacim farkı, fiyatla uyumsuzluğu ve kırılımda alıcı payı (> %55) etiket olarak eklenir.
+5. ✅ **Sinyal mührü** 🟢: her sinyal oluştuğu anda özetlenip (hash) `durum` dalına yazılır. Karne geriye dönük düzeltilemez, güvenilirliği kanıtlanır (ABD `seal.mjs`).
 
 ## Kardeşlerden Taşınacaklar
 | Özellik | Nerede | Ne kazandırır | İşaret |

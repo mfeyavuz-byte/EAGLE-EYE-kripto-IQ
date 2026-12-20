@@ -17,10 +17,10 @@ export const KURULUMLAR = {
 export const KANIT = new Set([]);
 
 export function hesapla(m) {
-  const o = m.map(x => x.o), h = m.map(x => x.h), l = m.map(x => x.l), c = m.map(x => x.c), q = m.map(x => x.q);
+  const o = m.map(x => x.o), h = m.map(x => x.h), l = m.map(x => x.l), c = m.map(x => x.c), q = m.map(x => x.q), aq = m.map(x => x.aq);
   const bb = bollinger(c), kc = keltner(h, l, c);
   return {
-    t: m.map(x => x.t), o, h, l, c, q, ema21: ema(c, 21), ema50: ema(c, 50), ema200: ema(c, 200), rsi: rsi(c), macd: macd(c), atr: atr(h, l, c),
+    t: m.map(x => x.t), o, h, l, c, q, aq, ema21: ema(c, 21), ema50: ema(c, 50), ema200: ema(c, 200), rsi: rsi(c), macd: macd(c), atr: atr(h, l, c),
     bb, dar: bb.u.map((u, i) => u != null && kc.u[i] != null && u < kc.u[i] && bb.l[i] > kc.l[i]),
     adx: adx(h, l, c).adx, atr10: atr(h, l, c, 10), st: supertrend(h, l, c), tepe55: oncekiTepe(h, 55), hacim20: sma(q, 20),
   };

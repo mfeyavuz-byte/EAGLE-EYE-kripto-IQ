@@ -36,14 +36,23 @@ jobs:
           if [ $rc -eq 0 ]; then git fetch --depth=1 origin durum:durum && git worktree add durum durum
           elif [ $rc -eq 2 ]; then git worktree add --orphan -b durum durum
           else echo "::error::durum dalı okunamadı"; exit 1; fi
+          set +e; git ls-remote --exit-code origin refs/heads/muhur > /dev/null; rc=$?; set -e
+          if [ $rc -eq 0 ]; then git fetch origin muhur:muhur && git worktree add muhur muhur
+          elif [ $rc -eq 2 ]; then git worktree add --orphan -b muhur muhur
+          else echo "::error::muhur dalı okunamadı"; exit 1; fi
       - name: Döngü
         env:
           DURUM_DIR: durum
           SURE_DK: "330"
           IT: tools/it.sh
+          MUHUR: tools/muhur.sh
+          MUHUR_DIR: muhur
           TG_TOKEN: ${{ secrets.TG_TOKEN }}
           TG_CHAT: ${{ secrets.TG_CHAT }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          VAPID_JWK: ${{ secrets.VAPID_JWK }}
+          PUSH_ABONE: ${{ secrets.PUSH_ABONE }}
+          ALARMLAR: ${{ vars.ALARMLAR }}
           BILDIRIM_BILGI: ${{ vars.BILDIRIM_BILGI }}
         run: node bot/run.mjs
       - name: Zinciri sürdür

@@ -11,6 +11,8 @@ export const ETIKET = {   // yon: -1 uyarı, +1 teyit
   riskkapali: ["Risk kapalı", -1, "BTC 200 gün ortalamasının altında"], saat: ["Oynak saat", -1, "UTC 00 ya da ABD açılışı çevresi"],
   olay: ["Büyük olay", -1, "2 gün içinde kilit açılımı / listeleme / hack haberi"], haberkov: ["Haber kovalama", -1, "Coin haberinden ≤ 30 dk sonra"], dolar: ["Dolar güçleniyor", -1, "DXY 20 gün ortalaması üstünde ve yükseliyor"],
   oizirve: ["Açık pozisyon zirvede", -1, "Vadeli açık pozisyon 30 günün tepesinde"],
+  saticibaskin: ["Satıcı baskın", -1, "Sinyal mumunda agresif alıcı payı ≤ %45 (CVD)"], cvduyumsuz: ["CVD uyumsuzluğu", -1, "Fiyat 20 mumun tepesinde, kümülatif alıcı-satıcı farkı değil"],
+  alicibaskin: ["Alıcı baskın", 1, "Sinyal mumunda agresif alıcı payı ≥ %55 (CVD)"],
   rs80: ["Güçlü coin", 1, "Göreli güç ≥ 80"], korku: ["Aşırı korku", 1, "Korku-açgözlülük ≤ 20"], takip: ["BTC takip günü", 1, "Dipten 4.+ günde hacimli ≥ %1,25 artış"],
   swing: ["Swing profili", 1, "Piyasa değeri ≥ 300 Mn$, günlük ADR > %3, hacim ≥ 10 Mn$, EMA 21 ve 50 üstü"], utbot: ["UT Bot teyidi", 1, "Heikin-Ashi + UT Bot + EMA 8 > 21"], fincan: ["Fincan-kulp", 1, "Günlük grafikte fincan-kulp"],
 };
@@ -30,6 +32,9 @@ export const yuvarlakMi = (p, tol) => { const b = 10 ** Math.floor(Math.log10(p)
 export function etiketle(G, i, s, ctx = {}) {
   const E = [], gk = (ctx.gun || []).filter(m => m.kapali), bk = (ctx.btc || []).filter(m => m.kapali), m50 = sma(G.c.slice(Math.max(0, i - 49), i + 1), 50).at(-1), u = new Date(s.t).getUTCHours();
   if (ctx.spread > 0.003) E.push("spread");
+  if (G.aq?.[i] >= 0 && G.q[i] > 0 && i >= 40) { const p = G.aq[i] / G.q[i]; if (p >= 0.55) E.push("alicibaskin"); else if (p <= 0.45) E.push("saticibaskin");
+    let cv = 0; const CV = []; for (let j = i - 39; j <= i; j++) { if (!(G.aq[j] >= 0)) { CV.length = 0; break; } cv += 2 * G.aq[j] - G.q[j]; CV.push(cv); }
+    if (CV.length === 40 && G.c[i] >= Math.max(...G.c.slice(i - 19, i + 1)) && CV[39] < Math.max(...CV.slice(20, 39))) E.push("cvduyumsuz"); }
   if (m50 != null && G.c[i] > m50 + 7 * s.atr) E.push("uzama");
   if (gk.slice(-3).some(m => m.c / m.o - 1 <= -0.08)) E.push("sertdus");
   if ((gk.length && Math.abs(s.stop - gk.at(-1).l) <= 0.25 * s.atr) || (s.stop > 0 && yuvarlakMi(s.stop, 0.1 * s.atr))) E.push("stopavi");

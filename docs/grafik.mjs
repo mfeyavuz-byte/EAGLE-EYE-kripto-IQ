@@ -36,3 +36,34 @@ export class Grafik {
     const f = v => (v == null ? "—" : this.fmt(v)); this.lg.textContent = `A ${f(G.o[j])}  Y ${f(G.h[j])}  D ${f(G.l[j])}  K ${f(G.c[j])}  ${((G.c[j] / G.o[j] - 1) * 100).toFixed(2)}%  ·  RSI ${G.rsi[j]?.toFixed(0) ?? "—"}`;
   }
 }
+
+// Çizgi grafiği (ABD/BIST görünümü): aralık başından bugüne tek çizgi, yön rengi, başlangıç seviyesi kesik çizgi, parmakla/fareyle gezdirince fiyat · değişim · tarih
+const AY = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
+export const tarihYaz = (t, gunIci) => { const d = new Date(t), s = `${d.getDate()} ${AY[d.getMonth()]}`; return gunIci ? `${s} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` : `${s} ${d.getFullYear()}`; };
+export class Cizgi {
+  constructor(kutu, fmt) {
+    this.kutu = kutu; this.fmt = fmt; kutu.innerHTML = '<canvas></canvas><div class="lgd"></div>'; this.cv = kutu.firstChild; this.lg = kutu.lastChild; this.im = null;
+    const c = this.cv, kos = () => { cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(() => this.ciz()); };
+    c.onpointerdown = c.onpointermove = e => { this.im = e.offsetX; kos(); }; c.onpointerleave = c.onpointercancel = e => { this.im = null; kos(); }; c.onpointerup = e => { if (e.pointerType !== "mouse") { this.im = null; kos(); } };
+    this.ro = new ResizeObserver(kos); this.ro.observe(kutu);
+  }
+  veri(P, gunIci) { this.P = P; this.gunIci = gunIci; this.ciz(); }
+  sil() { this.ro.disconnect(); cancelAnimationFrame(this.raf); }
+  ciz() {
+    const P = this.P, c = this.cv, W = c.clientWidth, H = c.clientHeight; if (!P?.length || !W) return; const dpr = devicePixelRatio || 1; if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+    const x = c.getContext("2d"); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H); x.font = '11px "Mona Sans", sans-serif';
+    const n = P.length, b0 = P[0].c, PX = 62, ust = 34, alt = H - 24; let hi = -Infinity, lo = Infinity; for (const p of P) { hi = Math.max(hi, p.c); lo = Math.min(lo, p.c); }
+    const pay = (hi - lo) * 0.08 || hi * 0.01; hi += pay; lo -= pay; const X = i => 4 + (W - PX - 8) * (n === 1 ? 1 : i / (n - 1)), Y = v => ust + (alt - ust) * (hi - v) / (hi - lo);
+    const yon = P[n - 1].c >= b0, renk = yon ? "#387744" : "#d54d4d";
+    x.textAlign = "left"; x.fillStyle = "#8a8a8a"; x.strokeStyle = "#f0f0f0"; x.lineWidth = 1;
+    for (let k = 0; k <= 3; k++) { const v = lo + (hi - lo) * (k + 0.5) / 4, y = Y(v); x.beginPath(); x.moveTo(0, y); x.lineTo(W - PX, y); x.stroke(); x.fillText(this.fmt(v), W - PX + 6, y + 4); }
+    x.textAlign = "center"; for (let k = 0; k < 4; k++) { const i = Math.round((n - 1) * (k + 0.5) / 4); x.fillText(tarihYaz(P[i].t, this.gunIci).replace(/ \d{4}$/, m => (this.gunIci ? "" : m)), X(i), H - 6); }
+    x.setLineDash([3, 4]); x.strokeStyle = "#b9b9b9"; x.beginPath(); x.moveTo(0, Y(b0)); x.lineTo(W - PX, Y(b0)); x.stroke(); x.setLineDash([]);
+    const gr = x.createLinearGradient(0, ust, 0, alt); gr.addColorStop(0, yon ? "rgba(56,119,68,.18)" : "rgba(213,77,77,.16)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+    x.beginPath(); P.forEach((p, i) => (i ? x.lineTo(X(i), Y(p.c)) : x.moveTo(X(i), Y(p.c)))); x.lineTo(X(n - 1), alt); x.lineTo(X(0), alt); x.closePath(); x.fillStyle = gr; x.fill();
+    x.beginPath(); P.forEach((p, i) => (i ? x.lineTo(X(i), Y(p.c)) : x.moveTo(X(i), Y(p.c)))); x.strokeStyle = renk; x.lineWidth = 1.8; x.lineJoin = "round"; x.stroke();
+    const son = P[n - 1]; x.fillStyle = renk; x.fillRect(W - PX + 2, Y(son.c) - 9, PX - 4, 18); x.fillStyle = "#fff"; x.textAlign = "left"; x.fillText(this.fmt(son.c), W - PX + 6, Y(son.c) + 4);
+    let i = n - 1; if (this.im != null) { i = Math.max(0, Math.min(n - 1, Math.round((this.im - 4) / (W - PX - 8) * (n - 1)))); x.strokeStyle = "#9a9a9a"; x.lineWidth = 1; x.beginPath(); x.moveTo(X(i), ust - 6); x.lineTo(X(i), alt); x.stroke(); x.fillStyle = renk; x.beginPath(); x.arc(X(i), Y(P[i].c), 4, 0, 7); x.fill(); }
+    const d = (P[i].c / b0 - 1) * 100; this.lg.innerHTML = `<b>${this.fmt(P[i].c)}</b> <span style="color:${d >= 0 ? "#387744" : "#d54d4d"}">${d >= 0 ? "+" : "−"}%${Math.abs(d).toFixed(2).replace(".", ",")}</span> · ${tarihYaz(P[i].t, this.gunIci)}`;
+  }
+}

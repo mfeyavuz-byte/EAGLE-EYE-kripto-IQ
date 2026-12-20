@@ -46,3 +46,26 @@ test("sayı denetçisi, UT Bot, fincan, dağıtım/takip günü çalışır", ()
   const c = [...Array(100).fill(100), ...Array.from({ length: 40 }, (_, k) => 100 - k * 0.6), ...Array.from({ length: 40 }, (_, k) => 76 + k * 0.6), ...Array(10).fill(99)]; assert.ok(fincan(c, c.length - 1));
   const b = Array.from({ length: 30 }, (_, i) => ({ c: 100 - i, q: 1 + i })); assert.ok(dagitim(b).dist >= 5); b.push({ c: 80, q: 100 }); assert.equal(typeof dagitim(b).ftd, "boolean");
 });
+import { alarmOku, alarmYaz, denetle } from "../docs/core/alarm.mjs";
+test("alarm: metin okunur, geçişte bir kez çalar", () => {
+  const L = alarmOku("BTC fiyat< 45000; eth rsi4h< 30; SOL ema200+; XRP fiyat> abc; ETH rsi4h> 70");
+  assert.equal(alarmYaz(L), "BTC fiyat< 45000; ETH rsi4h< 30; SOL ema200+; ETH rsi4h> 70");
+  assert.equal(alarmOku("ENA fiyat> 0,1206")[0].v, 0.1206); assert.equal(alarmOku("ENA fiyat> 0.1206")[0].v, 0.1206); assert.equal(alarmOku("BTC fiyat> 45.000,5")[0].v, 45000.5);
+  const d = {}, G = r => ({ c: [1], rsi: [r], ema200: [100] }); let px = 46000, rsi = 60;
+  const v = a => ({ px: a.c === "SOL" ? 99 : px, G: G(rsi) });
+  assert.equal(denetle(L, d, v).length, 0); px = 44000; rsi = 75; assert.deepEqual(denetle(L, d, v).map(a => a.k), ["BTC fiyat< 45000", "ETH rsi4h> 70"]); assert.equal(denetle(L, d, v).length, 0);
+  const d2 = {}; assert.deepEqual(denetle(alarmOku("BTC fiyat< 45000"), d2, () => ({ px: 44000 })).map(a => a.c), ["BTC"]);
+});
+test("CVD etiketleri: alıcı payı ve uyumsuzluk", async () => {
+  const { etiketle } = await import("../docs/core/etiket.mjs");
+  const m = seri(300, 9), G = hesapla(m), i = 299; G.aq = G.q.map(v => v * 0.6); for (let j = 0; j <= i; j++) G.c[j] = 100 + j * 0.1;
+  const s = { t: m[i].t, coin: "X", giris: G.c[i], stop: G.c[i] * 0.9, atr: 1 }; assert.ok(etiketle(G, i, s).includes("alicibaskin"));
+  G.aq = G.q.map((v, j) => (j > i - 10 ? v * 0.3 : v * 0.6)); const E = etiketle(G, i, s); assert.ok(E.includes("saticibaskin") && E.includes("cvduyumsuz"));
+  delete G.aq; assert.ok(!etiketle(G, i, s).some(e => /baskin|cvd/.test(e)));
+});
+test("sinyal mührü: zincir doğrulanır, değiştirilen satır yakalanır", async () => {
+  const { muhurle, dogrula } = await import("../bot/muhur.mjs"), P = {};
+  for (const g of [1, 2, 3]) muhurle(P, { coin: "BTC", tf: "4h", kurulum: "kirilim", t0: g, giris: g * 10, stop: g * 9, hedef: g * 12 });
+  const txt = P.muhur.bek.join("\n"); assert.equal(dogrula(txt).n, 3); assert.ok(dogrula(txt).tamam);
+  assert.ok(!dogrula(txt.replace("|20|", "|21|")).tamam);
+});

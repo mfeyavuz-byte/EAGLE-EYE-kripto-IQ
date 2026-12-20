@@ -1,5 +1,5 @@
 // EAGLE EYE: kriptoIQ SW — v1 (kripto ayrı bot, default crypto sayfası)
-const CACHE = 'kriptoiq-v14';
+const CACHE = 'kriptoiq-v15';
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
@@ -43,4 +43,10 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('notificationclick', (e) => {
   e.notification.close(); const h = e.notification.data || '';
   e.waitUntil(self.clients.matchAll({ type: 'window' }).then(L => L.length ? L[0].focus().then(c => c.navigate('./' + h)) : self.clients.openWindow('./' + h)));
+});
+
+// Telefon bildirimi (Web Push): bot şifreli yük gönderir → bildirim; dokununca ilgili coin sayfası açılır
+self.addEventListener('push', (e) => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'EAGLE EYE: kriptoIQ', { body: d.body || '', icon: 'icon-192.png', badge: 'icon-192.png', tag: d.url || 'kriptoiq', renotify: true, data: d.url || '' }));
 });

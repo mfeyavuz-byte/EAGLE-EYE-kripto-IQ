@@ -23,7 +23,7 @@ export async function iste(yol, { deneme = 4 } = {}) {
   throw hata;
 }
 
-export const mumYap = (k, simdi = Date.now()) => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5], q: +k[7], kapali: +k[6] < simdi });
+export const mumYap = (k, simdi = Date.now()) => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5], q: +k[7], aq: +k[10], kapali: +k[6] < simdi });   // aq: agresif alıcının (piyasa emriyle alan) USDT hacmi
 export const mumlar = async (s, tf, limit = 500) => (await iste(`/api/v3/klines?symbol=${s}&interval=${tf}&limit=${limit}`)).map(k => mumYap(k));
 // Uzun geçmiş (ölçüm için): yalnız kapanmış mumlar
 export async function gecmis(s, tf, bas, son = Date.now()) {
@@ -85,7 +85,7 @@ export class Akis {
     if (stream === "!miniTicker@arr") return this.olay.fiyat?.(data.filter(x => x.s.endsWith("USDT")).map(x => ({ s: x.s, c: +x.c, o: +x.o, q: +x.q })));
     const k = data?.k; if (!k) return;
     const d = this.seri.get(data.s + k.i); if (!d) return;
-    const r = mumIsle(d, { t: k.t, o: +k.o, h: +k.h, l: +k.l, c: +k.c, v: +k.v, q: +k.q, kapali: k.x }, k.i);
+    const r = mumIsle(d, { t: k.t, o: +k.o, h: +k.h, l: +k.l, c: +k.c, v: +k.v, q: +k.q, aq: +k.Q, kapali: k.x }, k.i);
     if (r === "bosluk") this.yukle(data.s, k.i).catch(e => this.olay.hata?.(data.s, k.i, e));
     else if (r !== "eski") this.olay.mum?.(data.s, k.i, d, k.x);
   }

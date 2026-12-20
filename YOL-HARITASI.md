@@ -33,7 +33,7 @@ Hedef: 7/24 canlı Binance verisiyle çalışan, ölçülmüş kurallarla anlık
 |---|---|
 | 1 Canlı Çekirdek | ✅ |
 | 2 Ölçüm, 1. tur | ✅ 48 denemede geçen yok → kurallar ℹ️ bilgi (`research/SONUC-2026-12-20.md`) |
-| 2b Ölçüm, 2. tur | ⏳ portföy kuralları (`research/ON-KAYIT-TUR2.md`) |
+| 2b Ölçüm, 2. tur | ✅ 11 portföy kuralında geçen yok; BTC trend filtresi düşüşü yarıya indirdi ama kanıtlanmadı → ℹ️ (`research/SONUC-TUR2.md`) |
 | 3 Canlı Site | ✅ https://mfeyavuz-byte.github.io/EAGLE-EYE-kripto-IQ/ |
 | 4 7/24 Bot | ✅ `.github/workflows/bot.yml` zinciri, durum `durum` dalında |
 | 5 Bildirim | ✅ kod hazır; Telegram için TG_TOKEN + TG_CHAT sırlarını kullanıcı ekler |
@@ -41,3 +41,7 @@ Hedef: 7/24 canlı Binance verisiyle çalışan, ölçülmüş kurallarla anlık
 | 7 Sıfır Toplam ve Eğitim Kuralları | ✅ 12 etiket; işe yarayıp yaramadıkları canlı karnede ölçülür |
 | 8 Haber ve Yapay Zekâ | ✅ haber + yerel özet; yapay zekâ yorumu kullanıcının anahtarıyla |
 | 9 Cila | ✅ telefon görünümü, sağlık ekranı, haftalık ölçüm |
+
+## Sıradaki
+- Canlı karne ve etiket tablosu birikince (≥ 20 + 20 sonuç) etiketlerin işe yarayıp yaramadığına bakılır.
+- 3. tur fikirleri: BTC trend filtresinde daha uzun örneklem, sepet sinyali, haftalık ölçümle sinyal aşınması.

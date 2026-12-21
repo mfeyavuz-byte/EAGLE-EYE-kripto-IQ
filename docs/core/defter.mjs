@@ -1,5 +1,6 @@
 // Sinyal defteri + canlı karne + kâğıt kasa — saf. Kural ölçümle aynı: sinyal mumu kapanır, sonraki açılıştan giriş, HEDEF çıkışı, maliyet %0,30.
 // Yeniden başlamaya dayanıklı: her coin|tf için son işlenen mum tutulur, aradaki kapanışlar sırayla işlenir.
+import { ligYaz, uzakMi } from "./aday.mjs";
 import { hesapla, uyanlar, yurut, plan, kademeli, KANIT, SURUM } from "./motor.mjs";
 import { GEREK_GUN, gunEkle, gunSay, gunKur } from "./sayim.mjs";
 import { TF_MS } from "./veri.mjs";
@@ -22,7 +23,8 @@ function kasaAl(D, a) { const K = D.kasa; if (!KASA.TF.includes(a.tf) || K.poz.l
   // toplam açık risk (giriş → stop) kasanın %6'sını aşamaz
   const risk = p => p.tutar * Math.max(0, p.giris - p.stop) / p.giris, kalan = deger * 0.06 - K.poz.reduce((s, p) => s + risk(p), 0), birim = Math.max(1e-9, (a.giris - a.stop) / a.giris);
   const tutar = Math.min(K.nakit, deger * pay, kalan / birim); if (!(tutar >= 10)) return; K.nakit -= tutar; K.poz.push({ id: a.id, coin: a.coin, tf: a.tf, kurulum: a.kurulum, t: a.t0, giris: a.giris, stop: a.stop, hedef: a.hedef, tutar }); }
-function kasaKapat(D, id, net) { const K = D.kasa, i = K.poz.findIndex(p => p.id === id); if (i < 0) return; K.nakit += K.poz[i].tutar * (1 + net); K.islem++; K.seri = net > 0 ? 0 : (K.seri || 0) + 1; K.poz.splice(i, 1); }
+function kasaKapat(D, id, net) { for (const K of kasalar(D)) kapatK(K, id, net); }
+function kapatK(K, id, net) { const i = K.poz.findIndex(p => p.id === id); if (i < 0) return; K.nakit += K.poz[i].tutar * (1 + net); K.islem++; K.seri = net > 0 ? 0 : (K.seri || 0) + 1; K.poz.splice(i, 1); }
 
 export function isle(D, coin, tf, seri, etiketci = null) {
   const m = seri.at(-1)?.kapali ? seri : seri.slice(0, -1), ac = [], kap = [], anahtar = `${coin}|${tf}`; if (m.length < 2) return { ac, kap };
@@ -32,11 +34,11 @@ export function isle(D, coin, tf, seri, etiketci = null) {
   const kapat = i => { for (const a of D.acik.filter(a => a.coin === coin && a.tf === tf)) {
     const g = yer.get(a.t0), sil = () => { D.acik.splice(D.acik.indexOf(a), 1); };
     if (g == null) { if (a.t0 < m[0].t) { sil(); kasaKapat(D, a.id, 0); } continue; }   // geçmişi kaybolan işlem karneye girmez
-    if (a.giris !== m[g].o) { const p = D.kasa.poz.find(p => p.id === a.id); Object.assign(a, plan(m[g].o, a.atr)); if (p) Object.assign(p, { giris: a.giris, stop: a.stop, hedef: a.hedef }); }
+    if (a.giris !== m[g].o) { Object.assign(a, plan(m[g].o, a.atr)); for (const K of kasalar(D)) { const p = K.poz.find(p => p.id === a.id); if (p) Object.assign(p, { giris: a.giris, stop: a.stop, hedef: a.hedef }); } }
     const r = yurut(G, g, a.atr, "HEDEF"); if (!r || r.j > i) continue;
-    const net = r.getiri - MALIYET; sil(); kasaKapat(D, a.id, net);
+    const net = r.getiri - MALIYET; sil(); yarisKarar(D, a); kasaKapat(D, a.id, net);
     const k = { ...a, cikis: r.cikis, t1: m[r.j].t + TF_MS[tf], neden: r.neden, net, R: r.R }; D.kapali.unshift(k); kap.push(k); if (D.kapali.length > 400) (D.arsivBek ??= []).push(...D.kapali.splice(400));   // taşan kayıt silinmez: bot aylık arşive yazar
-    if ((a.sr ?? 1) !== SURUM) continue; const kn = say(D.karne, `${tf}|${a.kurulum}`, net, r.R); gunEkle(kn, a.t0, net); if (a.mal != null) { kn.gn = (kn.gn || 0) + 1; kn.gt = (kn.gt || 0) + r.getiri - a.mal; } for (const e of a.et || []) say(D.etiket, `${e}|1`, net, r.R); for (const e of a.etyok || []) say(D.etiket, `${e}|0`, net, r.R);
+    if ((a.sr ?? 1) !== SURUM) continue; ligYaz(D, a, net); const kn = say(D.karne, `${tf}|${a.kurulum}`, net, r.R); gunEkle(kn, a.t0, net); if (a.mal != null) { kn.gn = (kn.gn || 0) + 1; kn.gt = (kn.gt || 0) + r.getiri - a.mal; } for (const e of a.et || []) say(D.etiket, `${e}|1`, net, r.R); for (const e of a.etyok || []) say(D.etiket, `${e}|0`, net, r.R);
   } };
   let bas = m.findIndex(x => x.t > once); if (bas < 0) bas = ik;
   for (let i = bas; i <= ik; i++) {
@@ -55,6 +57,11 @@ export function isle(D, coin, tf, seri, etiketci = null) {
   D.son[anahtar] = m[ik].t;
   return { ac, kap };
 }
+// Puan yarışı: aynı gün başlayan iki kasa. A her sinyale girer, B düşük puanlıya girmez; tek fark budur. Puan gelince (en geç 5 dk) aynı giriş fiyatıyla karar verilir.
+const kasalar = D => [D.kasa, D.yaris?.A, D.yaris?.B].filter(Boolean);
+export const bosYaris = t => { const k = () => ({ nakit: KASA.BAS, poz: [], islem: 0, egri: [] }); return { bas: t, elenen: 0, A: k(), B: k() }; };
+function yarisKarar(D, a) { const Y = D.yaris; if (!Y || a.yr || a.t0 < Y.bas || !KASA.TF.includes(a.tf)) return; a.yr = 1; const al = K => kasaAl({ kasa: K, karne: D.karne, kor: D.kor }, a); al(Y.A); if (uzakMi(a)) Y.elenen++; else al(Y.B); }
+export function yarisIsle(D, simdi) { for (const a of D.acik) if (a.sec != null || simdi - a.t0 >= 3e5) yarisKarar(D, a); }
 export function kasaDeger(D, fiyat) { return D.kasa.nakit + D.kasa.poz.reduce((s, p) => s + p.tutar * (fiyat(p.coin) > 0 ? fiyat(p.coin) / p.giris : 1), 0); }
 // ¼ Kelly (tavan %5): yalnız ≥ 30 ayrı günlü ve artıda olan kurulumda
 export function kelly(x) { if (gunSay(x) < GEREK_GUN || x.net <= 0) return 0; const p = x.kaz / x.n, b = 1.5; return Math.max(0, Math.min(0.05, (p - (1 - p) / b) / 4)); }

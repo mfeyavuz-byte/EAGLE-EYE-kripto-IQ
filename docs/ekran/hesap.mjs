@@ -28,6 +28,8 @@ export function gununKarari({ rejim, btc, eth, fng }) {
   if (btc == null || eth == null || !rejim) return null; const y = v => (v > 0 ? "yukarı" : v < 0 ? "aşağı" : "karışık"), kotu = btc < 0 && eth < 0, iyi = btc > 0 && eth > 0 && rejim === "RİSK AÇIK";
   return { ton: kotu ? "dn" : iyi ? "up" : "", baslik: kotu ? "Yeni alım için ortam zayıf" : iyi ? "Ortam alım yönünde" : "Ortam kararsız", neden: `${btc === eth ? `BTC ve ETH trendi ${y(btc)}` : `BTC trendi ${y(btc)}, ETH trendi ${y(eth)}`} · rejim ${rejim.toLocaleLowerCase("tr-TR")}${fng != null ? ` · korku-açgözlülük ${fng}` : ""}` };
 }
+// Bugün (UTC) açılan yüksek puanlı 4 saatlik ve günlük sinyal sayısı; lig başlamadıysa null
+export const bugunAday = (D, t) => (D?.ligV ? D.acik.filter(a => a.sec && (a.tf === "4h" || a.tf === "1d") && Math.floor(a.t0 / 864e5) === Math.floor(t / 864e5)).length : null);
 // Eldeki pozisyon uyarıları (bilgi). gun: günlük Supertrend yönü · kisa4: son 6 kapanmış 4 saatlik mumda "Aşağı Trend Dönüşü" var mı · atr: 4 saatlik ATR
 export function tradeUyari({ px, s, atr, gun, kisa4 }) { const o = []; if (px > 0 && s > 0 && px > s && atr > 0 && px - s < atr) o.push("Stop çok yakın"); if (kisa4) o.push("4 saatlik trend aşağı döndü"); if (gun === -1) o.push("Günlük trend aşağı"); return o; }
 // Cihaz yedeği: yalnız pozisyon, günlük, favori, karşılaştırma ve hesap ayarı (API anahtarı ve bildirim aboneliği ASLA yazılmaz)

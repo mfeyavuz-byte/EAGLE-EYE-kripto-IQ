@@ -13,3 +13,6 @@
 - 30 denemenin 0'ı geçti. Ancak temiz evren test ortalamasını **30'un 19'unda** iyileştirdi (altcoin kapısında 14/30'du).
 - En iyisi günlük KIRILIM/HEDEF: test +%0,42 / işlem (tüm evrende −%0,03), 702 işlem, p 0,35. Eşik +%0,5 ve p'nin altında kaldı.
 - Ders: genç ve sığ coinleri çıkarmak yönü doğru, ama tek başına kâra çevirmiyor. Canlıda "Yeni listeleme" ve "İnce emir defteri" etiketleri bu yüzden ölçülüyor.
+
+## Hisse Tokenları Olmadan Yeniden Koşu (2026-12-21)
+Tokenlaştırılmış hisseler evrenden çıkarıldı. Sonuç birebir aynı: 0 / 30 geçti, 19 / 30 iyileşti (bu süzgeç hisse tokenlarını zaten dışarıda bırakıyordu). **Karar değişmedi.**

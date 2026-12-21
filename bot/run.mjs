@@ -6,13 +6,14 @@ import { join } from "node:path";
 import { Akis, enHizli, evren, hisseMi, iste, okxVadeli, tabanOf } from "../docs/core/veri.mjs";
 import { KURULUMLAR, rejim, rsPuan, rsSirala, hesapla, SURUM } from "../docs/core/motor.mjs";
 import { ETIKET, etiketle } from "../docs/core/etiket.mjs";
-import { ayikla, bos, isle, kasaDeger, KASA } from "../docs/core/defter.mjs";
+import { ayikla, bos, isle, kasaDeger, KASA, bosYaris, yarisIsle } from "../docs/core/defter.mjs";
 import { bosC, isleC, HEDEF_VOL } from "../docs/core/cekirdek.mjs";
 import { gercekMaliyet, gunKur, surumle } from "../docs/core/sayim.mjs";
+import { ligKur, puanVer } from "../docs/core/aday.mjs";
 import { bosV, isleV, fonla, degerV, vadeliFiyat, vadeliGerek } from "../docs/core/vadeli-defter.mjs";
 import { kiyasEkle, haftaOzet, haftaMetni } from "../docs/core/hafta.mjs";
 import { haberler } from "./haber.mjs";
-import { gonder, gonderilir, satir } from "./bildir.mjs";
+import { bildirHazir, gonder, gonderilir, satir, susar } from "./bildir.mjs";
 import { vapid, aboneler } from "./push.mjs";
 import { alarmOku, denetle, alarmMetni } from "../docs/core/alarm.mjs";
 import { createHash } from "node:crypto";
@@ -68,6 +69,11 @@ const spreadler = async () => { for (const x of await iste("/api/v3/ticker/bookT
 const dene = async (ad, f) => { try { await f(); } catch (e) { hata++; console.log("veri:", ad, e.message || e); } };
 
 console.log("sunucu", await enHizli()); const E = await evren({ enCok: 80 }), sem = [...new Set([...E.map(x => x.s), "BTCUSDT", "ETHUSDT", ...D.acik.map(a => a.coin + "USDT"), ...AL.map(a => a.c + "USDT")])];
+// Aday Ligi: dondurulmuş süzgeç yoksa lig çalışmaz
+let bilBek = [], SZ = null; try { SZ = JSON.parse(readFileSync(new URL("../docs/veri/suzgec.json", import.meta.url), "utf8")); } catch {}
+// Coinin ilk işlem günü (bir kez alınır): süzgeçteki yaş, ölçümdeki gibi gerçek yaştır
+async function ilkGun() { if (!SZ) return; P.ilk ??= {}; for (const { s, coin } of E) if (!P.ilk[coin]) { const k = await iste(`/api/v3/klines?symbol=${s}&interval=1d&startTime=0&limit=1`); if (k[0]) P.ilk[coin] = +k[0][0]; } }
+function aday() { if (SZ) for (const a of puanVer(D, SZ, { simdi: Date.now(), coinler: E.map(x => x.coin), al: (c, tf) => A.al(c + "USDT", tf), ilk: P.ilk })) if (a.sec) console.log("seçilmiş:", a.coin, a.tf, a.kurulum, a.pyz); }
 const A = new Akis({ semboller: sem, gecmisMum: 500, olay: { durum: d => { akis = d; console.log("akış", d); }, hata: (s, tf, e) => { hata++; console.log("mum", s, tf, e.message); }, fiyat: L => { for (const x of L) F.set(tabanOf(x.s), x.c); }, mum: (s, tf, d, k) => { if (k) sira.set(s + tf, [s, tf]); } } });
 const sira = new Map(), vDene = new Map(); let hazir = false, cikti = 0;
 function guncelle() { const b = A.al("BTCUSDT", "1d")?.filter(m => m.kapali); if (b) { rej = rejim(b.map(m => m.c)); if (Date.now() - (P.hmm?.t || 0) > 36e5) { const h = hmmBtc(b.map(m => m.c)); if (h) P.hmm = { ...h, t: Date.now() }; } } const p = {}; for (const { s, coin } of E) { const d = A.al(s, "1d"); if (d?.length > 70) p[coin] = rsPuan(d.map(m => m.c)); } rs = rsSirala(p); }
@@ -80,11 +86,14 @@ async function bosalt() {
     try { let vs = null; if (vadeliGerek(KV, c, tf, d)) try { vs = await okxVadeli(s, tf); } catch (e) { const n = (vDene.get(k) || 0) + 1; vDene.set(k, n); if (n < 4) { setTimeout(() => sira.set(k, [s, tf]), 6e4); continue; } console.log("vadeli mum yok, spot fiyatla:", s, tf, e.message); }
       vDene.delete(k); isleV(KV, c, tf, d, kor, vs); } catch (e) { hata++; console.log("vadeli:", s, tf, e.message); }
     ac.push(...r.ac.filter(a => likit.has(a.coin) && Date.now() - a.t0 < 9e5)); cikti += r.ac.length; }
+  try { aday(); yarisIsle(D, Date.now()); } catch (e) { hata++; console.log("aday:", e.message); }
   for (const a of ac) muhurle(P, a);
-  for (const a of ac) if (gonderilir(a, P.bil, Date.now(), BILGI)) { P.bil[a.coin] = Date.now(); await gonder(satir(a, KURULUMLAR[a.kurulum].ad), { url: "#/c/" + a.coin }); }
+  bilBek.push(...ac); const gid = bilBek.filter(a => bildirHazir(a, Date.now(), SZ)); bilBek = bilBek.filter(a => !gid.includes(a));
+  for (const a of gid) if (!susar(a) && gonderilir(a, P.bil, Date.now(), BILGI)) { P.bil[a.coin] = Date.now(); await gonder(satir(a, KURULUMLAR[a.kurulum].ad), { url: "#/c/" + a.coin }); }
 }
 function yaz() {
   const t = Date.now(), K = D.kasa, v = kasaDeger(D, c => F.get(c)); if (!K.egri.length || t - K.egri.at(-1)[0] >= 36e5) { K.egri.push([t, +v.toFixed(2)]); if (K.egri.length > 2000) K.egri = K.egri.filter((_, i) => i % 2 === 0); }
+  if (D.yaris) for (const X of [D.yaris.A, D.yaris.B]) if (!X.egri.length || t - X.egri.at(-1)[0] >= 36e5) { X.egri.push([t, +kasaDeger({ kasa: X }, c => F.get(c)).toFixed(2)]); if (X.egri.length > 2000) X.egri = X.egri.filter((_, i) => i % 2 === 0); }
   const Q = KV.kasa, w = degerV(KV, c => vadeliFiyat(KV, c, F.get(c))); if (!Q.egri.length || t - Q.egri.at(-1)[0] >= 36e5) { Q.egri.push([t, +w.toFixed(2)]); if (Q.egri.length > 2000) Q.egri = Q.egri.filter((_, i) => i % 2 === 0); }
   P.kiyas = kiyasEkle(P.kiyas || [], t, v, w, F.get("BTC"), KC.t ? KC.E : null);
   Object.assign(P, { t, rej, fng, saglik: { akis, hata, seri: A.seri.size, acik: D.acik.length, bas: t0 }, push: { pub: vapid()?.pub || null, abone: aboneler().length, alarm: AL.length } }); writeFileSync(dosya + ".yeni", JSON.stringify(P)); renameSync(dosya + ".yeni", dosya);
@@ -119,7 +128,7 @@ const btcIz = []; async function sok() { const p = F.get("BTC"); if (!(p > 0)) r
 
 const yan = async () => { await dene("korku", async () => { fng = +(await js("https://api.alternative.me/fng/?limit=1")).data[0].value; }); await dene("spread", spreadler); await dene("haber", async () => { const h = await haberler(); if (h.length) P.haber = h; }); await dene("funding", funding); await dene("vadeli fiyat", vadeliler); await dene("funding geçmişi", fonGecmis); await dene("çekirdek", cekirdek); await dene("24s", gunluk24); await dene("derinlik", derinlik); await dene("stabil", stabil); await dene("kilit", kilit); await dene("nakit", nakitGetiri); P.lik = likSon(); await dene("açık pozisyon", acikPoz); await dene("dolar", dolar); await dene("piyasa değeri", degerler); };
 likAkis(); await yan(); await A.baslat(); console.log(`${sem.length} coin · ${A.seri.size} seri · ${((Date.now() - t0) / 1000) | 0} sn`); if (A.seri.size < sem.length * 2) { console.error("mum verisi gelmedi"); process.exit(1); }
-guncelle(); hazir = true; for (const x of [D, KV]) { gunKur(x); surumle(x, SURUM); } const sil = ayikla(D, hisseMi); if (sil) console.log("hisse tokenı kaydı ayıklandı:", sil); await dene("çekirdek", cekirdek); const eskiRej = P.rej?.durum; await bosalt(); if (eskiRej && rej && eskiRej !== rej.durum) await gonder(`Rejim değişti: ${eskiRej} → ${rej.durum}\n${rej.not}`);
+guncelle(); hazir = true; for (const x of [D, KV]) { gunKur(x); surumle(x, SURUM); } ligKur(D, SZ); if (SZ) D.yaris ??= bosYaris(Date.now()); await dene("ilk gün", ilkGun); const sil = ayikla(D, hisseMi); if (sil) console.log("hisse tokenı kaydı ayıklandı:", sil); await dene("çekirdek", cekirdek); const eskiRej = P.rej?.durum; await bosalt(); if (eskiRej && rej && eskiRej !== rej.durum) await gonder(`Rejim değişti: ${eskiRej} → ${rej.durum}\n${rej.not}`);
 yaz(); await it(); let sonIt = Date.now(), sonYan = Date.now();
 // main değişince turu temiz bitir → zincir yeni kodla başlar
 const yeniKod = () => new Promise(r => process.env.GITHUB_SHA ? execFile("git", ["ls-remote", "origin", "refs/heads/main"], { timeout: 20000 }, (e, o) => r(!e && !!o && !o.startsWith(process.env.GITHUB_SHA))) : r(false));

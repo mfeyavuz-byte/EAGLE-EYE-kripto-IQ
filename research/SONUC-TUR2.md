@@ -15,3 +15,6 @@
 - **Funding:** yüksek funding'i elemek momentumu düzeltmedi; en düşük funding'i almak da kaybettirdi.
 - Veri düzeltmesi: token takasları (boşluktan sonra 1000:1) ayrı coin sayıldı; ilk koşuyla sonuç neredeyse aynı (ilk koşuda MOM30F öğrenme Sharpe'ı 0,67, düzeltmeyle 0,73).
 - 1. tur notu: tek tek işlem ölçümünde aynı takaslar birkaç işlemi −%100 gösterebilir; 25 bin+ işlemde ortalamaya etkisi < %0,01.
+
+## Hisse Tokenları Olmadan Yeniden Koşu (2026-12-21)
+Tokenlaştırılmış hisseler evrenden çıkarıldı. 0 / 11 geçti, hiçbir kuralın işareti değişmedi. En büyük fark yılda 0,46 puan (MOM90: −%66,13 → −%65,67); eşit ağırlıklı evren −%49,71 → −%49,87. **Karar değişmedi.**

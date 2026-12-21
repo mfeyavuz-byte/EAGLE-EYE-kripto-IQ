@@ -3,9 +3,11 @@
 
 | Tarih | İstek / karar | Durum |
 |---|---|---|
+| 2026-12-21 | Sinyalleri mükemmelleştir (7 öneri: röntgen, akış, süzgeç, günün en iyisi, teyit, çıkış, Aday Ligi) | ✅ ölçüldü, geçen yok; Aday Ligi canlıda |
+| 2026-12-21 | 5 öneri: Uzak Dur, puana göre sıralama, Kâğıt Kasa B, akıllı bildirim, Günün Kararı notu | ✅ bilgi amaçlı |
 | 2026-12-21 | 10 öneri: bağımsız sayım, 7. tur, gerçek maliyet, trade yedeği, Günün Kararı, elimdekiler uyarısı, anında açılış, bot sustu, kural sürümü, Çekirdek Kasa B | ✅ 7. turda geçen yok |
 | 2026-12-21 | Ölçüm koşuları Mac'te değil GitHub'da (şarj) | ✅ kalıcı kural, `CLAUDE.md` |
-| 2026-12-21 | Eski turlar hisse tokenları olmadan yeniden koşulsun | 2–4 ✅ sonuç aynı; 1. tur GitHub'da |
+| 2026-12-21 | Eski turlar hisse tokenları olmadan yeniden koşulsun | ✅ 1–4. turda karar değişmedi |
 | 2026-12-21 | Canlı karneden 5 öneri: hisse tokenları evrenden çıksın, 1 saat + 15 dakika Ölçüm bölümüne, kaldıraçlı kasada vadeli fiyat, Çekirdek Kasa, istek defteri teke insin | ✅ Çekirdek Kasa ℹ️ bilgi; sınavı en erken 26 hafta sonra (`research/ON-KAYIT-CEKIRDEK.md`) |
 | 2026-12-21 | Telefon bildirimi anahtarı (VAPID_JWK) | ⏸ kullanıcı "sonra" dedi |
 | 2026-12-21 | 6. tur ölçüm + P1/P2/P3 önerileri: funding kapsamı, "neden açılmadı", haftalık özet, kazanma olasılığı, kasa/BTC eğrisi; tavan 10x kalsın | ✅ 6. turda geçen yok (BTC+ETH funding geliri yıllık %3,1); olasılık 200 sonuçta kendiliğinden açılır; bildirim sırlarını kullanıcı ekler |

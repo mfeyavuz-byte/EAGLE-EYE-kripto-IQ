@@ -8,3 +8,6 @@
   - 4h DIP/HEDEF: +%1,0, 802 işlem, öğrenmede −%1,8.
 - Ders: altcoin kaybı "yanlış piyasa anı" ile açıklanmıyor. Kayıp sinyalin kendisinde (kırılım ve trend devamı altcoinlerde maliyeti karşılamıyor). Kapı karar kuralına göre bilgi olarak da gösterilmez; sitede yalnız ölçüm sonucu olarak durur.
 - Sıradaki aday fikirler (ONERILER.md): CVD ve etiket karnesi birikince sinyal süzgeci; evren temizliği (≥ 1 yıl geçmiş, ≥ 20 Mn$ hacim); BTC/ETH ağırlıklı kurallar.
+
+## Hisse Tokenları Olmadan Yeniden Koşu (2026-12-21)
+Tokenlaştırılmış hisseler evrenden çıkarıldı. 0 / 30 geçti, kapı yine 14 / 30 denemede iyileştirdi. İşlem sayısı 4 saatte 23.352 → 23.272, 1 saatte 43.491 → 43.210; en büyük fark 0,09 puan. **Karar değişmedi.**

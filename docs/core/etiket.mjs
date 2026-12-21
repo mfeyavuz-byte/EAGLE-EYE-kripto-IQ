@@ -16,6 +16,7 @@ export const ETIKET = {   // yon: -1 uyarı, +1 teyit
   zirve52: ["52 hafta zirvesi", 1, "Günlük kapanış 1 yılın tepesine %3 yakın"], rsiboga: ["RSI pozitif uyumsuzluk", 1, "Fiyat önceki dibin altında, RSI üstünde (30 mum)"],
   incedefter: ["İnce emir defteri", -1, "±%2 içindeki alış + satış derinliği < 150 bin $ (stop avı riski)"], kaldirac: ["Kaldıraçlı kalabalık", -1, "7 günde fiyat ↑, açık pozisyon ↑ %10+, funding ≥ %0,03"], yeni: ["Yeni listeleme", -1, "Binance'te 60 günden kısa geçmiş"], haftasonu: ["Hafta sonu", -1, "Sinyal mumu cumartesi/pazar (UTC)"],
   temizlik: ["Kaldıraç temizliği", 1, "7 günde fiyat ↓ ve açık pozisyon ↓ %10+"], likdalga: ["Uzun tasfiye dalgası", 1, "Son 1 saatte ≥ 250 bin $ uzun pozisyon tasfiyesi"], stabilartis: ["Stabil koin girişi", 1, "USDT + USDC arzı 30 günde ≥ %2 arttı"],
+  mtfters: ["Üst zaman dilimi ters", -1, "Günlük kapanış EMA 50 ve 20 haftalık ortalamanın altında"], mtfuyum: ["Zaman dilimleri uyumlu", 1, "Sinyal TF'si EMA 50 üstünde + günlük EMA 50 ve 20 haftalık ortalama üstünde"],
   alicibaskin: ["Alıcı baskın", 1, "Sinyal mumunda agresif alıcı payı ≥ %55 (CVD)"],
   rs80: ["Güçlü coin", 1, "Göreli güç ≥ 80"], korku: ["Aşırı korku", 1, "Korku-açgözlülük ≤ 20"], takip: ["BTC takip günü", 1, "Dipten 4.+ günde hacimli ≥ %1,25 artış"],
   swing: ["Swing profili", 1, "Piyasa değeri ≥ 300 Mn$, günlük ADR > %3, hacim ≥ 10 Mn$, EMA 21 ve 50 üstü"], utbot: ["UT Bot teyidi", 1, "Heikin-Ashi + UT Bot + EMA 8 > 21"], fincan: ["Fincan-kulp", 1, "Günlük grafikte fincan-kulp"],
@@ -64,6 +65,7 @@ export function etiketle(G, i, s, ctx = {}) {
   if (ctx.derinlik?.ulasti && ctx.derinlik.a2 + ctx.derinlik.b2 < 1.5e5) E.push("incedefter");
   if (ctx.oi7 != null && gk.length > 8) { const p7 = gk.at(-1).c / gk.at(-8).c - 1; if (p7 > 0 && ctx.oi7 >= 0.1 && ctx.funding >= 0.0003) E.push("kaldirac"); if (p7 < 0 && ctx.oi7 <= -0.1) E.push("temizlik"); }
   if (ctx.gun && gk.length < 60) E.push("yeni"); if ([0, 6].includes(new Date(s.t).getUTCDay())) E.push("haftasonu");
+  if (gk.length >= 140) { const gc = gk.map(m => m.c), n = gc.length - 1, e50 = ema(gc, 50)[n], h20 = gc.slice(-140).reduce((a, b) => a + b, 0) / 140; if (gc[n] > e50 && gc[n] > h20 && G.ema50[i] != null && G.c[i] > G.ema50[i]) E.push("mtfuyum"); else if (gc[n] < e50 && gc[n] < h20) E.push("mtfters"); }
   if (ctx.likUzun >= 2.5e5) E.push("likdalga"); if (ctx.stabil30 >= 0.02) E.push("stabilartis");
   if (gk.length >= 250) { const y = gk.slice(-365); if (gk.at(-1).c >= 0.97 * Math.max(...y.map(m => m.h))) E.push("zirve52"); }
   const pt = uyumsuz(G, i); for (const e of pt) E.push(e);

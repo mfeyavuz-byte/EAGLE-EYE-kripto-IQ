@@ -13,9 +13,15 @@ const say = (T, k, net, R) => { const x = (T[k] ??= { n: 0, kaz: 0, net: 0, R: 0
 function kasaAl(D, a) { const K = D.kasa; if (!KASA.TF.includes(a.tf) || K.poz.length >= KASA.ENCOK || K.poz.some(p => p.coin === a.coin)) return;
   // korelasyon sınırı: aynı kümeden (r > 0,8) en çok 2 pozisyon
   if (typeof D.kor === "function" && K.poz.filter(p => (D.kor(a.coin, p.coin) ?? 0) > 0.8).length >= 2) return;
-  const x = D.karne[`${a.tf}|${a.kurulum}`], pay = x?.n >= 30 ? kelly(x) : KASA.PAY; if (!pay) return;   // ≥ 30 sonuçtan sonra ¼ Kelly (eksi karnede 0 → alınmaz)
-  const deger = K.nakit + K.poz.reduce((s, p) => s + p.tutar, 0), tutar = Math.min(K.nakit, deger * pay); if (tutar < 10) return; K.nakit -= tutar; K.poz.push({ id: a.id, coin: a.coin, tf: a.tf, kurulum: a.kurulum, t: a.t0, giris: a.giris, stop: a.stop, hedef: a.hedef, tutar }); }
-function kasaKapat(D, id, net) { const K = D.kasa, i = K.poz.findIndex(p => p.id === id); if (i < 0) return; K.nakit += K.poz[i].tutar * (1 + net); K.islem++; K.poz.splice(i, 1); }
+  // ≥ 30 sonuçtan sonra ¼ Kelly (eksi karnede 0 → alınmaz) · art arda 5 kayıpta pay yarıya iner
+  const x = D.karne[`${a.tf}|${a.kurulum}`], pay = (x?.n >= 30 ? kelly(x) : KASA.PAY) * (K.seri >= 5 ? 0.5 : 1); if (!pay) return;
+  const deger = K.nakit + K.poz.reduce((s, p) => s + p.tutar, 0), hf = Math.floor((a.t0 + 3 * 864e5) / 6048e5);
+  // haftalık fren: kasa bu hafta −%8'e indiyse hafta bitene kadar yeni alım yok
+  if (K.hafta?.w !== hf) K.hafta = { w: hf, bas: deger }; if (deger / K.hafta.bas - 1 <= -0.08) return;
+  // toplam açık risk (giriş → stop) kasanın %6'sını aşamaz
+  const risk = p => p.tutar * Math.max(0, p.giris - p.stop) / p.giris, kalan = deger * 0.06 - K.poz.reduce((s, p) => s + risk(p), 0), birim = Math.max(1e-9, (a.giris - a.stop) / a.giris);
+  const tutar = Math.min(K.nakit, deger * pay, kalan / birim); if (!(tutar >= 10)) return; K.nakit -= tutar; K.poz.push({ id: a.id, coin: a.coin, tf: a.tf, kurulum: a.kurulum, t: a.t0, giris: a.giris, stop: a.stop, hedef: a.hedef, tutar }); }
+function kasaKapat(D, id, net) { const K = D.kasa, i = K.poz.findIndex(p => p.id === id); if (i < 0) return; K.nakit += K.poz[i].tutar * (1 + net); K.islem++; K.seri = net > 0 ? 0 : (K.seri || 0) + 1; K.poz.splice(i, 1); }
 
 export function isle(D, coin, tf, seri, etiketci = null) {
   const m = seri.at(-1)?.kapali ? seri : seri.slice(0, -1), ac = [], kap = [], anahtar = `${coin}|${tf}`; if (m.length < 2) return { ac, kap };
@@ -28,7 +34,7 @@ export function isle(D, coin, tf, seri, etiketci = null) {
     if (a.giris !== m[g].o) { const p = D.kasa.poz.find(p => p.id === a.id); Object.assign(a, plan(m[g].o, a.atr)); if (p) Object.assign(p, { giris: a.giris, stop: a.stop, hedef: a.hedef }); }
     const r = yurut(G, g, a.atr, "HEDEF"); if (!r || r.j > i) continue;
     const net = r.getiri - MALIYET; sil(); kasaKapat(D, a.id, net);
-    const k = { ...a, cikis: r.cikis, t1: m[r.j].t + TF_MS[tf], neden: r.neden, net, R: r.R }; D.kapali.unshift(k); if (D.kapali.length > 400) D.kapali.length = 400; kap.push(k);
+    const k = { ...a, cikis: r.cikis, t1: m[r.j].t + TF_MS[tf], neden: r.neden, net, R: r.R }; D.kapali.unshift(k); if (D.kapali.length > 400) (D.arsivBek ??= []).push(...D.kapali.splice(400));   // taşan kayıt silinmez: bot aylık arşive yazar kap.push(k);
     say(D.karne, `${tf}|${a.kurulum}`, net, r.R); for (const e of a.et || []) say(D.etiket, `${e}|1`, net, r.R); for (const e of a.etyok || []) say(D.etiket, `${e}|0`, net, r.R);
   } };
   let bas = m.findIndex(x => x.t > once); if (bas < 0) bas = ik;
@@ -51,3 +57,4 @@ export function isle(D, coin, tf, seri, etiketci = null) {
 export function kasaDeger(D, fiyat) { return D.kasa.nakit + D.kasa.poz.reduce((s, p) => s + p.tutar * (fiyat(p.coin) > 0 ? fiyat(p.coin) / p.giris : 1), 0); }
 // ¼ Kelly (tavan %5): yalnız ≥ 30 sonuçlu ve artıda olan kurulumda
 export function kelly(x) { if (!x || x.n < 30 || x.net <= 0) return 0; const p = x.kaz / x.n, b = 1.5; return Math.max(0, Math.min(0.05, (p - (1 - p) / b) / 4)); }
+export { kasaAl as _kasaAl };

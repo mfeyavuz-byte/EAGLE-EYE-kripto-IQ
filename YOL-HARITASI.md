@@ -35,6 +35,7 @@ Hedef: 7/24 canlı Binance verisiyle çalışan, ölçülmüş kurallarla anlık
 | 2 Ölçüm, 1. tur | ✅ 48 denemede geçen yok → kurallar ℹ️ bilgi (`research/SONUC-2026-12-20.md`) |
 | 2b Ölçüm, 2. tur | ✅ 11 portföy kuralında geçen yok; BTC trend filtresi düşüşü yarıya indirdi ama kanıtlanmadı → ℹ️ (`research/SONUC-TUR2.md`) |
 | 2c Ölçüm, 3. tur | ✅ Altcoin kapısı: 30 denemede geçen yok, kapı 14/30 iyileştirdi (yazı-tura) → kullanılmıyor (`research/SONUC-TUR3.md`) |
+| 2d Ölçüm, 4. tur | ✅ Kayan pencere ve temiz evren: geçen yok; temiz evren 19/30 iyileştirdi (`research/SONUC-TUR4.md`) |
 | 3 Canlı Site | ✅ https://mfeyavuz-byte.github.io/EAGLE-EYE-kripto-IQ/ |
 | 4 7/24 Bot | ✅ `.github/workflows/bot.yml` zinciri, durum `durum` dalında |
 | 5 Bildirim | ✅ site bildirimi + Telegram + ntfy; sırları (TG_TOKEN, TG_CHAT ya da NTFY_TOPIC) kullanıcı ekler |

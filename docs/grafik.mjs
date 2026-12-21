@@ -1,4 +1,5 @@
 // Mum grafiği (bağımlılık yok): mum + EMA 21/50/200 + Bollinger, hacim, RSI · sürükle = kaydır, tekerlek / iki parmak = yakınlaştır, üstüne gel / bas = artı imleç
+import { vwapSabit, hacimProfil, ichimoku } from "./core/gosterge.mjs";
 export class Grafik {
   constructor(kutu, fmt) {
     this.kutu = kutu; this.fmt = fmt; kutu.innerHTML = '<canvas></canvas><div class="lgd"></div>'; this.cv = kutu.firstChild; this.lg = kutu.lastChild; this.n = innerWidth < 600 ? 70 : 120; this.sag = 0; this.im = null; this.p = new Map();
@@ -11,7 +12,11 @@ export class Grafik {
   }
   yakin(k) { this.n = Math.max(20, Math.min(this.G ? this.G.c.length : 500, Math.round(this.n * k) || 20)); this.kay(0); }
   kay(k) { this.sag = Math.max(0, Math.min(Math.max(0, (this.G?.c.length || 0) - this.n), this.sag + k)); }
-  veri(G, seviye = [], gun = false) { this.G = G; this.sev = seviye; this.gun = gun; this.ciz(); }
+  veri(G, seviye = [], gun = false, kat = {}) { if (this.G !== G) { this.ek = null; } this.G = G; this.sev = seviye; this.gun = gun; this.kat = kat; this.ciz(); }
+  // katmanlar (isteğe bağlı): VWAP (haftalık, aylık, son büyük dip), Ichimoku — G değişince bir kez hesaplanır
+  ekler() { const G = this.G; if (this.ek) return this.ek; const n = G.c.length, gun = t => new Date(t), haf = G.t.findIndex(t => t >= (() => { const d = gun(G.t[n - 1]); d.setUTCHours(0, 0, 0, 0); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return +d; })()), ay = G.t.findIndex(t => t >= Date.UTC(gun(G.t[n - 1]).getUTCFullYear(), gun(G.t[n - 1]).getUTCMonth(), 1));
+    let dip = Math.max(0, n - 200); for (let i = dip; i < n; i++) if (G.l[i] < G.l[dip]) dip = i;
+    return (this.ek = { vh: haf >= 0 ? vwapSabit(G.h, G.l, G.c, G.q, haf) : null, va: ay >= 0 ? vwapSabit(G.h, G.l, G.c, G.q, ay) : null, vd: vwapSabit(G.h, G.l, G.c, G.q, dip), ich: ichimoku(G.h, G.l, G.c) }); }
   sil() { this.ro.disconnect(); cancelAnimationFrame(this.raf); }
   ciz() {
     const G = this.G, c = this.cv, W = c.clientWidth, H = c.clientHeight; if (!G || !W) return; const dpr = devicePixelRatio || 1; if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
@@ -23,9 +28,11 @@ export class Grafik {
     x.textAlign = "left"; x.lineWidth = 1; for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * (k + 0.5) / 5, y = Y(v); x.strokeStyle = "#efefef"; x.beginPath(); x.moveTo(0, y); x.lineTo(W - PX, y); x.stroke(); x.fillStyle = "rgba(35,31,32,.55)"; x.fillText(this.fmt(v), W - PX + 5, y + 4); }
     const cizgi = (a, renk, kal = 1.3, f = Y) => { x.strokeStyle = renk; x.lineWidth = kal; x.beginPath(); let b = false; for (let i = bas; i < son; i++) { if (a[i] == null) { b = false; continue; } const y = f(a[i]); b ? x.lineTo(X(i), y) : x.moveTo(X(i), y); b = true; } x.stroke(); };
     x.save(); x.beginPath(); x.rect(0, 0, W - PX, hP); x.clip();
-    cizgi(G.bb.u, "rgba(10,49,97,.18)", 1); cizgi(G.bb.l, "rgba(10,49,97,.18)", 1);
+    cizgi(G.bb.u, "rgba(10,49,97,.18)", 1); cizgi(G.bb.l, "rgba(10,49,97,.18)", 1); const K = this.kat || {}, EK = K.vwap || K.ichi ? this.ekler() : null;
+    if (K.ichi) { const I = EK.ich; for (let i = Math.max(bas, 1); i < son; i++) { const a0 = I.spanA[i - 1], b0 = I.spanB[i - 1], a1 = I.spanA[i], b1 = I.spanB[i]; if ([a0, b0, a1, b1].some(v => v == null)) continue; x.fillStyle = a1 >= b1 ? "rgba(56,119,68,.10)" : "rgba(213,77,77,.10)"; x.beginPath(); x.moveTo(X(i - 1), Y(a0)); x.lineTo(X(i), Y(a1)); x.lineTo(X(i), Y(b1)); x.lineTo(X(i - 1), Y(b0)); x.closePath(); x.fill(); } cizgi(I.tenkan, "rgba(10,150,199,.8)", 1); cizgi(I.kijun, "rgba(160,60,60,.8)", 1); }
+    if (K.profil) { const P = hacimProfil(G.h, G.l, G.c, G.q, bas, son, 30); if (P) { const mx = Math.max(...P.kova.map(k => k.v)), gw = (W - PX) * 0.22; for (const k of P.kova) { const y1 = Y(k.ust), y2 = Y(k.alt), wd = gw * k.v / mx; x.fillStyle = k.alt >= P.val && k.ust <= P.vah ? "rgba(10,49,97,.16)" : "rgba(10,49,97,.07)"; x.fillRect(W - PX - wd, y1 + 0.5, wd, Math.max(1, y2 - y1 - 1)); } x.strokeStyle = "rgba(10,49,97,.6)"; x.setLineDash([2, 3]); x.beginPath(); x.moveTo(0, Y(P.poc)); x.lineTo(W - PX, Y(P.poc)); x.stroke(); x.setLineDash([]); x.fillStyle = "rgba(10,49,97,.8)"; x.fillText("POC " + this.fmt(P.poc), 6, Y(P.poc) - 4); } }
     for (let i = bas; i < son; i++) { const yk = G.c[i] >= G.o[i], r = yk ? "#387744" : "#d54d4d", g = Math.max(1, w * 0.68); x.strokeStyle = x.fillStyle = r; x.lineWidth = 1; x.beginPath(); x.moveTo(X(i), Y(G.h[i])); x.lineTo(X(i), Y(G.l[i])); x.stroke(); const a = Y(Math.max(G.o[i], G.c[i])), b = Y(Math.min(G.o[i], G.c[i])); x.fillRect(X(i) - g / 2, a, g, Math.max(1, b - a)); }
-    cizgi(G.ema21, "#e0a030"); cizgi(G.ema50, "#0996c7"); cizgi(G.ema200, "#7a4fb5", 1.6); x.restore();
+    cizgi(G.ema21, "#e0a030"); cizgi(G.ema50, "#0996c7"); cizgi(G.ema200, "#7a4fb5", 1.6); if (K.vwap) { x.setLineDash([6, 3]); if (EK.vh) cizgi(EK.vh, "#c2185b", 1.4); if (EK.va) cizgi(EK.va, "#6d4c41", 1.4); cizgi(EK.vd, "#00897b", 1.4); x.setLineDash([]); } x.restore();
     for (let i = bas; i < son; i++) { x.fillStyle = G.c[i] >= G.o[i] ? "rgba(56,119,68,.35)" : "rgba(213,77,77,.35)"; const h = mv ? hV * G.q[i] / mv : 0; x.fillRect(X(i) - w * 0.34, hP + hV - h, Math.max(1, w * 0.68), h); }
     const YR = v => yR + hR * (100 - v) / 100; x.strokeStyle = "#e6e6e6"; for (const v of [30, 70]) { x.beginPath(); x.moveTo(0, YR(v)); x.lineTo(W - PX, YR(v)); x.stroke(); x.fillStyle = "rgba(35,31,32,.5)"; x.fillText("RSI " + v, W - PX + 5, YR(v) + 4); } cizgi(G.rsi, "#224729", 1.3, YR);
     const etk = (y, yazi, renk, kesik) => { if (y < 14 || y > hP) return; x.strokeStyle = renk; x.setLineDash(kesik ? [5, 4] : []); x.lineWidth = 1; x.beginPath(); x.moveTo(0, y); x.lineTo(W - PX, y); x.stroke(); x.setLineDash([]); x.fillStyle = renk; x.fillRect(W - PX, y - 8, PX, 16); x.fillStyle = "#fff"; x.fillText(yazi, W - PX + 4, y + 4); };

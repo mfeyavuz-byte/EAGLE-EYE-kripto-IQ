@@ -24,7 +24,11 @@ export async function iste(yol, { deneme = 4 } = {}) {
 }
 
 export const mumYap = (k, simdi = Date.now()) => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5], q: +k[7], aq: +k[10], kapali: +k[6] < simdi });   // aq: agresif alıcının (piyasa emriyle alan) USDT hacmi
-export const mumlar = async (s, tf, limit = 500) => (await iste(`/api/v3/klines?symbol=${s}&interval=${tf}&limit=${limit}`)).map(k => mumYap(k));
+// Yedek kaynak: Binance yanıt vermezse OKX (en çok 300 mum; agresif alıcı hacmi yok). KAYNAK son kullanılan kaynağı tutar (sağlık ekranı).
+export const KAYNAK = { mum: "Binance" }; const OKX_TF = { "5m": "5m", "15m": "15m", "1h": "1H", "4h": "4H", "1d": "1Dutc", "1w": "1Wutc" }, OKX_MS = { "5m": 3e5, "15m": 9e5, "1h": 36e5, "4h": 144e5, "1d": 864e5, "1w": 6048e5 };
+export async function okxMum(s, tf, limit = 300, simdi = Date.now()) { const r = await fetch(`https://www.okx.com/api/v5/market/candles?instId=${s.replace(/USDT$/, "")}-USDT&bar=${OKX_TF[tf]}&limit=${Math.min(300, limit)}`, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error("OKX " + r.status); const j = await r.json(); if (j.code !== "0" || !j.data?.length) throw new Error("OKX veri yok");
+  return j.data.reverse().map(k => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5], q: +k[7], kapali: +k[0] + OKX_MS[tf] <= simdi })); }
+export const mumlar = async (s, tf, limit = 500) => { try { const m = (await iste(`/api/v3/klines?symbol=${s}&interval=${tf}&limit=${limit}`, { deneme: 2 })).map(k => mumYap(k)); KAYNAK.mum = "Binance"; return m; } catch (e) { if (e.kalici || !OKX_TF[tf]) throw e; const m = await okxMum(s, tf, limit); KAYNAK.mum = "OKX (yedek)"; return m; } };
 // Uzun geçmiş (ölçüm için): yalnız kapanmış mumlar
 export async function gecmis(s, tf, bas, son = Date.now()) {
   const out = [];

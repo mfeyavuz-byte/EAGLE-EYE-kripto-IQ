@@ -92,3 +92,9 @@ test("kripto veri etiketleri ve korelasyon sınırı", async () => {
   const D = bos(0); Object.defineProperty(D, "kor", { value: () => 0.9 }); D.kasa.poz = [{ coin: "A", tutar: 1 }, { coin: "B", tutar: 1 }];
   const t = JSON.stringify(D); assert.ok(!t.includes("kor"));
 });
+test("kâğıt kasa risk frenleri: %6 açık risk, 5 kayıpta yarım pay, haftalık −%8", async () => {
+  const { _kasaAl } = await import("../docs/core/defter.mjs"), a = k => ({ id: "x" + k, coin: "C" + k, tf: "4h", kurulum: "z", t0: Date.UTC(2026, 11, 16), giris: 100, stop: 90, hedef: 120 });
+  let D = bos(0); for (let k = 0; k < 15; k++) _kasaAl(D, a(k)); assert.equal(D.kasa.poz.length, 12);
+  D = bos(0); D.kasa.seri = 5; _kasaAl(D, a(1)); assert.equal(D.kasa.poz[0].tutar, 250);
+  D = bos(0); _kasaAl(D, a(1)); D.kasa.hafta.bas = 20000; _kasaAl(D, a(2)); assert.equal(D.kasa.poz.length, 1);
+});

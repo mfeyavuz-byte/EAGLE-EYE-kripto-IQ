@@ -108,3 +108,21 @@ export function elliott(h, l, c, esik = 0.08) {
   const u = P.slice(-3); if (u.length === 3 && u[0].tip === "D" && u[2].tip === "D" && u[2].p > u[0].p && son > u[1].p) return "Elliott: 1-2 dalgası sonrası 3. dalga başlamış olabilir (en güçlü dalga).";
   return null;
 }
+
+// Sabitlenmiş VWAP: bas indeksinden itibaren Σ(USDT hacim) / Σ(USDT hacim / tipik fiyat)
+export function vwapSabit(h, l, c, q, bas) { const o = new Array(c.length).fill(null); let a = 0, b = 0; for (let i = Math.max(0, bas); i < c.length; i++) { const tp = (h[i] + l[i] + c[i]) / 3; if (!(q[i] > 0) || !(tp > 0)) { o[i] = b ? a / b : null; continue; } a += q[i]; b += q[i] / tp; o[i] = a / b; } return o; }
+// Hacim profili: [bas, son) aralığında fiyat kovalarına USDT hacim → { kova: [{ alt, ust, v }], poc, vah, val } (değer alanı %70)
+export function hacimProfil(h, l, c, q, bas, son, n = 24) {
+  let hi = -Infinity, lo = Infinity; for (let i = bas; i < son; i++) { hi = Math.max(hi, h[i]); lo = Math.min(lo, l[i]); } if (!(hi > lo)) return null;
+  const w = (hi - lo) / n, K = Array.from({ length: n }, (_, k) => ({ alt: lo + k * w, ust: lo + (k + 1) * w, v: 0 }));
+  for (let i = bas; i < son; i++) { const a = Math.max(0, Math.floor((l[i] - lo) / w)), b = Math.min(n - 1, Math.floor((h[i] - lo) / w)), pay = (q[i] || 0) / (b - a + 1); for (let k = a; k <= b; k++) K[k].v += pay; }
+  const top = K.reduce((s, k) => s + k.v, 0); let p = 0; K.forEach((k, i) => { if (k.v > K[p].v) p = i; }); let a = p, b = p, v = K[p].v;
+  while (v < top * 0.7 && (a > 0 || b < n - 1)) { const x = a > 0 ? K[a - 1].v : -1, y = b < n - 1 ? K[b + 1].v : -1; if (x >= y) v += K[--a].v; else v += K[++b].v; }
+  return { kova: K, poc: (K[p].alt + K[p].ust) / 2, val: K[a].alt, vah: K[b].ust };
+}
+// Ichimoku (9, 26, 52): bulut 26 mum ileri kaydırılır → dizi indeksi i'de çizilecek değerler
+export function ichimoku(h, l, c, t = 9, k = 26, b = 52) {
+  const orta = n => h.map((_, i) => { if (i < n - 1) return null; let H = -Infinity, L = Infinity; for (let j = i - n + 1; j <= i; j++) { H = Math.max(H, h[j]); L = Math.min(L, l[j]); } return (H + L) / 2; });
+  const T = orta(t), K = orta(k), B = orta(b), A = T.map((v, i) => (v == null || K[i] == null ? null : (v + K[i]) / 2)), ileri = x => x.map((_, i) => (i >= k ? x[i - k] : null));
+  return { tenkan: T, kijun: K, spanA: ileri(A), spanB: ileri(B) };
+}

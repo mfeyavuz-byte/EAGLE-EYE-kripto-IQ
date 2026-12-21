@@ -4,7 +4,7 @@ import { spawn } from "node:child_process"; import { existsSync, mkdtempSync } f
 const ADRES = process.argv[2] || "https://mfeyavuz-byte.github.io/EAGLE-EYE-kripto-IQ/";
 const KROM = [process.env.CHROME, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/chromium-browser", "/usr/bin/chromium"].find(p => p && existsSync(p));
 if (!KROM) { console.error("Chrome bulunamadı (CHROME ortam değişkeniyle yol verilebilir)"); process.exit(2); }
-const EKRANLAR = ["ana/home", "ana/scan", "ana/fav", "sinyal", "port/pKasa", "port/pTrade", "port/pHesap", "piyasa/mGenel", "piyasa/mHar", "piyasa/mFun", "piyasa/mSek", "piyasa/mLik", "piyasa/mHaber", "karne", "ayar", "c/BTC", "c/ETH"];
+const EKRANLAR = ["ana/home", "ana/scan", "ana/fav", "sinyal", "port/pKasa", "port/pTrade", "port/pHesap", "piyasa/mGenel", "piyasa/mHar", "piyasa/mFun", "piyasa/mSek", "piyasa/mLik", "piyasa/mKiyas", "piyasa/mHaber", "karne", "ayar", "c/BTC", "c/ETH"];
 const port = 9300 + Math.floor(Math.random() * 400), ch = spawn(KROM, ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), "ekran-"))}`, "--no-first-run", "--no-default-browser-check", "--window-size=375,812", "about:blank"], { stdio: "ignore" });
 const bekle = ms => new Promise(r => setTimeout(r, ms)); let hedef;
 for (let k = 0; k < 40 && !hedef; k++) { await bekle(250); try { hedef = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find(t => t.type === "page"); } catch {} }

@@ -34,7 +34,7 @@ export function isle(D, coin, tf, seri, etiketci = null) {
     if (a.giris !== m[g].o) { const p = D.kasa.poz.find(p => p.id === a.id); Object.assign(a, plan(m[g].o, a.atr)); if (p) Object.assign(p, { giris: a.giris, stop: a.stop, hedef: a.hedef }); }
     const r = yurut(G, g, a.atr, "HEDEF"); if (!r || r.j > i) continue;
     const net = r.getiri - MALIYET; sil(); kasaKapat(D, a.id, net);
-    const k = { ...a, cikis: r.cikis, t1: m[r.j].t + TF_MS[tf], neden: r.neden, net, R: r.R }; D.kapali.unshift(k); if (D.kapali.length > 400) (D.arsivBek ??= []).push(...D.kapali.splice(400));   // taşan kayıt silinmez: bot aylık arşive yazar kap.push(k);
+    const k = { ...a, cikis: r.cikis, t1: m[r.j].t + TF_MS[tf], neden: r.neden, net, R: r.R }; D.kapali.unshift(k); kap.push(k); if (D.kapali.length > 400) (D.arsivBek ??= []).push(...D.kapali.splice(400));   // taşan kayıt silinmez: bot aylık arşive yazar
     say(D.karne, `${tf}|${a.kurulum}`, net, r.R); for (const e of a.et || []) say(D.etiket, `${e}|1`, net, r.R); for (const e of a.etyok || []) say(D.etiket, `${e}|0`, net, r.R);
   } };
   let bas = m.findIndex(x => x.t > once); if (bas < 0) bas = ik;
@@ -58,3 +58,10 @@ export function kasaDeger(D, fiyat) { return D.kasa.nakit + D.kasa.poz.reduce((s
 // ¼ Kelly (tavan %5): yalnız ≥ 30 sonuçlu ve artıda olan kurulumda
 export function kelly(x) { if (!x || x.n < 30 || x.net <= 0) return 0; const p = x.kaz / x.n, b = 1.5; return Math.max(0, Math.min(0.05, (p - (1 - p) / b) / 4)); }
 export { kasaAl as _kasaAl };
+// Evren dışı coinin (ör. tokenize hisse) kayıtlarını karne sayılarından geri alıp siler; kasa hareketine dokunmaz. Kaç kayıt silindiğini döndürür.
+export function ayikla(D, disari) {
+  const al = (o, k, net, R) => { const x = o?.[k]; if (!x) return; x.n--; if (net > 0) x.kaz--; x.net -= net; x.R -= R; if (x.n <= 0) delete o[k]; }, n = D.acik.length + D.kapali.length;
+  D.kapali = D.kapali.filter(k => { if (!disari(k.coin)) return true; const a = `${k.tf}|${k.kurulum}`; al(D.karne, a, k.net, k.R); for (const e of k.et || []) al(D.etiket, `${e}|1`, k.net, k.R); for (const e of k.etyok || []) al(D.etiket, `${e}|0`, k.net, k.R); if (k.g != null) al(D.golge, a, k.g, 0); return false; });
+  D.acik = D.acik.filter(a => !disari(a.coin)); for (const k in D.son) if (disari(k.split("|")[0])) delete D.son[k];
+  return n - D.acik.length - D.kapali.length;
+}

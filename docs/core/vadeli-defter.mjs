@@ -25,32 +25,40 @@ function al(D, a, kor) {
 }
 function kapa(D, id, s, fon) { const K = D.kasa, i = K.poz.findIndex(p => p.id === id); if (i < 0) return; const p = K.poz.splice(i, 1)[0]; K.E += p.nom * s.net; K.fon += p.nom * -p.yon * fon; K.islem++; if (s.tasfiye) K.tas++; K.seri = s.net > 0 ? 0 : (K.seri || 0) + 1; }
 
-export function isleV(D, coin, tf, seri, kor = null) {
+// Bu mumda vadeli fiyat gerekiyor mu: açık kayıt var ya da yeni sinyal çıkıyor (gereksiz istek atılmaz)
+export function vadeliGerek(D, coin, tf, seri) {
+  if (!VTF.includes(tf) || D.baz?.[coin] == null) return false; const m = seri.at(-1)?.kapali ? seri : seri.slice(0, -1), once = D.son[`${coin}|${tf}`]; if (once == null || !m.length || once >= m.at(-1).t) return false;
+  if (D.acik.some(a => a.coin === coin && a.tf === tf)) return true; const G = hesapla(m); for (let i = m.length - 1; i >= 0 && m[i].t > once; i--) if (uyanlarV(G, i).length) return true; return false;
+}
+// Sinyal spot mumdan (TradingView ve ölçümle aynı), giriş/stop/hedef/tasfiye vadeli mumdan (vs). vs yoksa spot fiyatla yürür.
+export function isleV(D, coin, tf, seri, kor = null, vs = null) {
   if (!VTF.includes(tf)) return; const m = seri.at(-1)?.kapali ? seri : seri.slice(0, -1), ik = m.length - 1, ad = `${coin}|${tf}`; if (ik < 1) return;
   const once = D.son[ad]; if (once >= m[ik].t) return; if (once == null) { D.son[ad] = m[ik].t; return; }
-  const G = hesapla(m), yer = new Map(m.map((x, i) => [x.t, i]));
+  const G = hesapla(m), e = vs?.length ? vs.filter(x => x.kapali) : m, yer = new Map(e.map((x, i) => [x.t, i])), Y = vs?.length ? { o: e.map(x => x.o), h: e.map(x => x.h), l: e.map(x => x.l), c: e.map(x => x.c) } : G, acilis = vs?.length ? new Map(vs.map(x => [x.t, x.o])) : null;
   const kur = (a, giris) => { Object.assign(a, planV(giris, a.atr, a.yon)); a.d = Math.abs(a.giris - a.stop) / a.giris; a.L = kaldirac(a.d); a.liq = tasfiye(a.giris, a.L, a.yon); return a; };
   const kapat = i => { for (const a of D.acik.filter(a => a.coin === coin && a.tf === tf)) {
     const g = yer.get(a.t0), sil = () => D.acik.splice(D.acik.indexOf(a), 1);
-    if (g == null) { if (a.t0 < m[0].t) { sil(); kapa(D, a.id, { net: 0 }, 0); } continue; }
-    if (a.giris !== m[g].o) { kur(a, m[g].o); const p = D.kasa.poz.find(p => p.id === a.id); if (p) Object.assign(p, { giris: a.giris, stop: a.stop, hedef: a.hedef, d: a.d, L: a.L, liq: a.liq }); }
-    const r = yurutV(G, g, a.atr, "HEDEF", a.yon); if (!r || r.j > i) continue;
+    if (g == null) { if (e.length && a.t0 < e[0].t) { sil(); kapa(D, a.id, { net: 0 }, 0); } continue; }
+    if (a.giris !== e[g].o) { kur(a, e[g].o); const p = D.kasa.poz.find(p => p.id === a.id); if (p) Object.assign(p, { giris: a.giris, stop: a.stop, hedef: a.hedef, d: a.d, L: a.L, liq: a.liq }); }
+    const r = yurutV(Y, g, a.atr, "HEDEF", a.yon); if (!r || e[r.j].t > m[i].t) continue;
     const s = netV(r, a.L, a.yon, a.fon); sil(); kapa(D, a.id, s, a.fon);
     const x = (D.karne[`${tf}|${a.kurulum}`] ??= { n: 0, kaz: 0, net: 0, R: 0, tas: 0 }); x.n++; if (s.net > 0) x.kaz++; x.net += s.net; x.R += s.net / a.d; if (s.tasfiye) x.tas++;
-    D.kapali.unshift({ id: a.id, coin, tf, kurulum: a.kurulum, yon: a.yon, L: a.L, giris: a.giris, cikis: s.tasfiye ? a.liq : r.cikis, t0: a.t0, t1: m[r.j].t + TF_MS[tf], neden: s.tasfiye ? "tasfiye" : r.neden, net: s.net, R: s.net / a.d, fon: a.fon }); D.kapali.length = Math.min(D.kapali.length, 300);
+    D.kapali.unshift({ id: a.id, coin, tf, kurulum: a.kurulum, yon: a.yon, L: a.L, giris: a.giris, cikis: s.tasfiye ? a.liq : r.cikis, t0: a.t0, t1: e[r.j].t + TF_MS[tf], neden: s.tasfiye ? "tasfiye" : r.neden, net: s.net, R: s.net / a.d, fon: a.fon }); D.kapali.length = Math.min(D.kapali.length, 300);
   } };
   let bas = m.findIndex(x => x.t > once); if (bas < 0) bas = ik;
   for (let i = bas; i <= ik; i++) {
     kapat(i); if (D.fund[coin] == null) continue;   // vadelisi bilinmeyen coin alınmaz
     for (const [k, yon] of uyanlarV(G, i)) {
       if (D.acik.some(a => a.coin === coin && a.tf === tf && a.kurulum === k)) continue;
-      const t0 = G.t[i] + TF_MS[tf]; if (i < ik && G.t[i + 1] !== t0) continue; const giris = i < ik ? G.o[i + 1] : seri[i + 1]?.o ?? G.c[i];
+      const t0 = G.t[i] + TF_MS[tf]; if (i < ik && G.t[i + 1] !== t0) continue; const giris = acilis?.get(t0) ?? (acilis ? e.at(-1)?.c : null) ?? (i < ik ? G.o[i + 1] : seri[i + 1]?.o ?? G.c[i]);
       const a = kur({ id: `${coin}|${tf}|${k}|${G.t[i]}`, coin, tf, kurulum: k, yon, t0, atr: G.atr[i], fon: 0 }, giris); if (!(a.stop > 0 && a.hedef > 0 && a.L >= 0.3)) continue;
       D.acik.push(a); a.neden = al(D, a, kor) || "";
     }
   }
   D.son[ad] = m[ik].t;
 }
+// Vadeli fiyat = spot × (1 + baz). baz: OKX işaret fiyatının spota farkı; bot 10 dakikada bir yazar.
+export const vadeliFiyat = (D, c, spot) => (spot > 0 ? spot * (1 + (D.baz?.[c] || 0)) : spot);
 // Açık pozisyonun anlık hâli: kâr, tasfiyeye kalan yol, teminat
 export const anlik = (p, f) => { const k = f > 0 ? p.yon * (f / p.giris - 1) : 0; return { k, kar: p.nom * k, tem: p.nom / p.L, uzak: f > 0 ? p.yon * (f - p.liq) / f : null }; };
 export const degerV = (D, fiyat) => D.kasa.E + top(D.kasa.poz.map(p => anlik(p, fiyat(p.coin)).kar));

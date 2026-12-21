@@ -1,6 +1,10 @@
 # İstek Defteri (yeni istek ve kararlar; en yeni üstte)
+**Kullanıcı profili:** çok başarılı trader; tüm grafik ve indikatörleri anlar. En sade, şık, hatasız işi ister. Kısa Türkçe, token tasarruflu. Kurallar ve kilitler: `CLAUDE.md`.
+
 | Tarih | İstek / karar | Durum |
 |---|---|---|
+| 2026-12-21 | Canlı karneden 5 öneri: hisse tokenları evrenden çıksın, 1 saat + 15 dakika Ölçüm bölümüne, kaldıraçlı kasada vadeli fiyat, Çekirdek Kasa, istek defteri teke insin | ✅ Çekirdek Kasa ℹ️ bilgi; sınavı en erken 26 hafta sonra (`research/ON-KAYIT-CEKIRDEK.md`) |
+| 2026-12-21 | Telefon bildirimi anahtarı (VAPID_JWK) | ⏸ kullanıcı "sonra" dedi |
 | 2026-12-21 | 6. tur ölçüm + P1/P2/P3 önerileri: funding kapsamı, "neden açılmadı", haftalık özet, kazanma olasılığı, kasa/BTC eğrisi; tavan 10x kalsın | ✅ 6. turda geçen yok (BTC+ETH funding geliri yıllık %3,1); olasılık 200 sonuçta kendiliğinden açılır; bildirim sırlarını kullanıcı ekler |
 | 2026-12-21 | Kâğıt kasada kaldıraç + açığa satış: kural daraltıldı, geniş tavan (10x / hesap 5x), risk veriden; kısa yön ölçüldü | ✅ 5. tur: 72 denemede geçen yok; risk %0,25; kasa ℹ️ bilgi |
 | 2026-12-21 | Kısmi 4 madde tamamlansın (Coinbase yedeği, trend çizgisi, kilit açılımı takvimi, app.mjs bölünmesi) | ✅ |
@@ -9,3 +13,5 @@
 | 2026-12-21 | Boş iç klasör silinsin, GitHub Desktop ayarlansın; ABD/BIST ve kripto için kapsamlı öneri listesi (`ONERILER.md`) | ✅ öneriler bekliyor |
 | 2026-12-20 | bist-bot ve abd-bot gibi çalışan, canlı veriyle her an sinyal üreten site + uygulama + bot; önce yol haritası, sonra sırayla | Yol haritası `YOL-HARITASI.md`; adımlar yapıldı, site ve bot yayında |
 | 2026-12-20 | Site içi ABD/BIST (The New Money) ile aynı olsun; Claude commit + push + yayın yapabilir (bu iş için verildi) | ✅ |
+| 2026-12-06 | Depo kuruldu: abd-bot'tan (panel/kripto, 14fa427) taşındı; CLAUDE.md, skill'ler, kancalar, kontrol ve yayın betikleri. GitHub + Pages yayını | ✅ |
+| 2026-12-06 | Trade motoru eğitimindeki 12 kural kriptoya uyarlanıp ölçülsün; sıfır toplam katmanı (spread, stop avı, funding, kalabalık) önce ölçülsün | ⏳ sıfır toplam etiketleri canlı karnede ölçülüyor; 12 kuralın tek tek karşılığı denetlenmedi |

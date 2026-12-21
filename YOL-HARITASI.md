@@ -39,6 +39,7 @@ Hedef: 7/24 canlı Binance verisiyle çalışan, ölçülmüş kurallarla anlık
 | 2e Öneriler | ✅ `ONERILER.md`: veri, gösterge, motor, mühendislik ve site maddeleri; kısmi olanlar ⚠️ ile işaretli |
 | 2f Kaldıraçlı kâğıt kasa + 5. tur | ✅ Uzun + kısa vadeli model; geçen yok, yalnız bilgi (`research/SONUC-TUR5.md`) |
 | 2g 6. tur: farklı kazanç kaynakları | ✅ 45 denemede geçen yok; BTC+ETH funding geliri en umut vereni (`research/SONUC-TUR6.md`) |
+| 2h Çekirdek Kasa + vadeli fiyat | ✅ BTC+ETH trendi + funding geliri, ileriye dönük kâğıt ölçüm (`research/ON-KAYIT-CEKIRDEK.md`); kaldıraçlı kasa OKX vadeli fiyatıyla; hisse tokenları evren dışı |
 | 3 Canlı Site | ✅ https://mfeyavuz-byte.github.io/EAGLE-EYE-kripto-IQ/ |
 | 4 7/24 Bot | ✅ `.github/workflows/bot.yml` zinciri, durum `durum` dalında |
 | 5 Bildirim | ✅ site bildirimi + Telegram + ntfy; sırları (TG_TOKEN, TG_CHAT ya da NTFY_TOPIC) kullanıcı ekler |

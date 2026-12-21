@@ -26,8 +26,9 @@ export async function iste(yol, { deneme = 4 } = {}) {
 export const mumYap = (k, simdi = Date.now()) => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5], q: +k[7], aq: +k[10], kapali: +k[6] < simdi });   // aq: agresif alıcının (piyasa emriyle alan) USDT hacmi
 // Yedek kaynak: Binance yanıt vermezse OKX (en çok 300 mum; agresif alıcı hacmi yok). KAYNAK son kullanılan kaynağı tutar (sağlık ekranı).
 export const KAYNAK = { mum: "Binance" }; const OKX_TF = { "5m": "5m", "15m": "15m", "1h": "1H", "4h": "4H", "1d": "1Dutc", "1w": "1Wutc" }, OKX_MS = { "5m": 3e5, "15m": 9e5, "1h": 36e5, "4h": 144e5, "1d": 864e5, "1w": 6048e5 };
-export async function okxMum(s, tf, limit = 300, simdi = Date.now()) { const r = await fetch(`https://www.okx.com/api/v5/market/candles?instId=${s.replace(/USDT$/, "")}-USDT&bar=${OKX_TF[tf]}&limit=${Math.min(300, limit)}`, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error("OKX " + r.status); const j = await r.json(); if (j.code !== "0" || !j.data?.length) throw new Error("OKX veri yok");
+export async function okxMum(s, tf, limit = 300, simdi = Date.now(), ek = "") { const r = await fetch(`https://www.okx.com/api/v5/market/candles?instId=${s.replace(/USDT$/, "")}-USDT${ek}&bar=${OKX_TF[tf]}&limit=${Math.min(300, limit)}`, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error("OKX " + r.status); const j = await r.json(); if (j.code !== "0" || !j.data?.length) throw new Error("OKX veri yok");
   return j.data.reverse().map(k => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5], q: +k[7], kapali: +k[0] + OKX_MS[tf] <= simdi })); }
+export const okxVadeli = (s, tf, limit = 300) => okxMum(s, tf, limit, Date.now(), "-SWAP");   // kaldıraçlı kâğıt kasanın yürütme fiyatı
 // İkinci yedek: Coinbase (USD çifti, en çok 300 mum; 4 saat ve hafta yok → 1 saat/gün mumlarından birleştirilir)
 const CB_S = { "5m": 300, "15m": 900, "1h": 3600, "4h": 3600, "1d": 86400, "1w": 86400 }, CB_K = { "4h": 4, "1w": 7 };
 export function birlestir(m, k, ms) { const G = new Map(); for (const x of m) { const t = ms === 6048e5 ? x.t - ((new Date(x.t).getUTCDay() + 6) % 7) * 864e5 : Math.floor(x.t / ms) * ms, g = G.get(t); if (!g) G.set(t, { ...x, t, n: 1 }); else { g.h = Math.max(g.h, x.h); g.l = Math.min(g.l, x.l); g.c = x.c; g.v += x.v; g.q += x.q; g.n++; g.kapali = x.kapali && g.n >= k; } } return [...G.values()].map(({ n, ...x }) => ({ ...x, kapali: x.kapali && n >= k })); }
@@ -48,8 +49,11 @@ export async function gecmis(s, tf, bas, son = Date.now()) {
 
 // Sinyal evreni: USDT çifti; stabil, itibari para, altın ve kaldıraçlı token dışarıda
 const DISI = new Set("U USDC FDUSD TUSD BUSD USDP DAI USDS SUSD UST USTC USD1 USDE PYUSD XUSD BFUSD RLUSD USDD GUSD FRAX PAX LUSD AEUR EUR EURI GBP AUD TRY BRL RUB UAH NGN BIDR IDRT ZAR PLN RON ARS JPY MXN COP CZK PAXG XAUT WBTC WBETH BNSOL WETH STETH".split(" "));
+// Tokenize hisse/ETF (NVDAB, TSLAB, SPYB…): kod + "B". B ile biten gerçek kriptolar listede; yeni bir kripto B ile biterse buraya eklenir.
+const B_KRIPTO = new Set("BNB SHIB ARB TRB CKB DGB YB BB UB LAB BOB BSB GAIB PTB BIRB AMB MOB PHB VIB".split(" "));
+export const hisseMi = c => /^[A-Z]{2,}B$/.test(c = c.replace(/^10+(?=[A-Z])/, "")) && !B_KRIPTO.has(c);
 export const tabanOf = s => s.replace(/USDT$/, "");
-export const evrenMi = s => /^[A-Z0-9]+USDT$/.test(s) && !DISI.has(tabanOf(s)) && !/^[A-Z0-9]{2,}(UP|DOWN|BULL|BEAR)$/.test(tabanOf(s).replace(/^(JUP|SYRUP)$/, "X"));
+export const evrenMi = s => /^[A-Z0-9]+USDT$/.test(s) && !DISI.has(tabanOf(s)) && !hisseMi(tabanOf(s)) && !/^[A-Z0-9]{2,}(UP|DOWN|BULL|BEAR)$/.test(tabanOf(s).replace(/^(JUP|SYRUP)$/, "X"));
 export async function evren({ enAzHacim = 1e7, enCok = 80 } = {}) {
   const r = await iste("/api/v3/ticker/24hr?type=MINI");
   return r.filter(x => evrenMi(x.symbol) && +x.quoteVolume >= enAzHacim && +x.lastPrice > 0)

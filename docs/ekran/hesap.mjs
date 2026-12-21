@@ -1,4 +1,5 @@
 // Ekranların saf hesapları (DOM yok, test edilir): emir defteri derinliği, likidasyon toplamı, coin kıyası, CSV metni.
+import { aralik, gunSay } from "../core/sayim.mjs";
 
 // Emir defteri: [fiyat, miktar] dizileri → ±%1/±%2 USDT derinlik, dengesizlik, ±%5 içindeki en büyük duvar; ulas = defter ±%2'yi kapsıyor mu
 export function derinlik(bids, asks) {
@@ -59,3 +60,31 @@ export function karnem(L) {
   const G = [["BTC ve ETH", x => x.c === "BTC" || x.c === "ETH"], ["Altcoin", x => x.c !== "BTC" && x.c !== "ETH"], ["1 günden kısa", x => sure(x) != null && sure(x) < 1], ["1–7 gün", x => sure(x) >= 1 && sure(x) <= 7], ["7 günden uzun", x => sure(x) > 7], ["Stoplu", x => x.s > 0], ["Stopsuz", x => !(x.s > 0)]].map(([ad, f]) => { const v = T.filter(f); return { ad, n: v.length, ort: ort(v.map(k)) }; }).filter(x => x.n >= 5 && x.n < n).sort((a, b) => b.ort - a.ort);
   return { n, ortR: ort(R.map(x => x.r)), kf: eks.length && para(eks) ? para(art) / para(eks) : null, kazanc: ort(art.map(k)), kayip: ort(eks.map(k)), sure: ort(S), stopN: zs.length, stopUy: zs.filter(x => x.x >= x.s * 0.995).length, stopsuz: T.filter(x => !(x.s > 0)).length, erken: art.filter(x => x.h > x.g && x.x < x.h * 0.995).length, hedefli: art.filter(x => x.h > x.g).length, iyi: G.length > 1 ? G[0] : null, kotu: G.length > 1 ? G.at(-1) : null };
 }
+// Beklenti bandı: canlı sonucun gün kümeli %90 aralığı, geçmiş testin öngördüğü ortalamayı içeriyor mu? (kurulum karışımı canlıdakiyle aynı alınır). En az 10 ayrı gün.
+export function beklenti(karne, sonuc, tf, enAz = 10) {
+  const T = { n: 0, net: 0, gl: [] }, G = new Map(); let bek = 0, bn = 0; for (const [k, x] of Object.entries(karne || {})) { const [t, kur] = k.split("|"), o = sonuc?.find(z => z.tf === tf && z.k === kur && z.tip === "HEDEF"); if (t !== tf || !o) continue; T.n += x.n; T.net += x.net; bek += x.n * o.te; bn += x.n; for (const [g, n, s] of x.gl || []) { const y = G.get(g) || [g, 0, 0]; y[1] += n; y[2] += s; G.set(g, y); } }
+  if (!T.n) return null; T.gl = [...G.values()]; const a = aralik(T), b = bek / bn; return { n: T.n, gun: T.gl.length, ort: T.net / T.n, bek: b, aralik: a, durum: T.gl.length < enAz || !a ? "bekliyor" : a[1] < b ? "kötü" : a[0] > b ? "iyi" : "içinde" };
+}
+// Karar günü takvimi: her canlı sınavda ne kaldı, en erken ne zaman. Hız ilk 7 günden sonra ölçülür; öncesinde her gün bir sonuç varsayılır (en erken).
+export function takvim(P, t = Date.now()) {
+  const GUN = 864e5, D = P?.defter, o = [], ekle = (ad, bas, sart) => { if (!(bas > 0)) return; const gec = Math.max(0, (t - bas) / GUN); let kal = 0; for (const [var_, ger, takvimGunu] of sart) { const e = Math.max(0, ger - var_), hiz = takvimGunu ? 1 : gec >= 7 && var_ > 0 ? var_ / gec : takvimGunu === 0 ? Infinity : 1; kal = Math.max(kal, e / hiz); } o.push({ ad, sart: sart.map(([v, g, , b]) => [Math.min(Math.floor(v), g), g, b]), oran: Math.min(...sart.map(([v, g]) => Math.min(1, v / g))), tarih: t + kal * GUN, bitti: kal === 0 }); };
+  const g = b => Math.max(0, (t - b) / GUN), hafta = b => Math.max(0, Math.floor((t + 3 * GUN) / (7 * GUN)) - Math.ceil((b + 3 * GUN) / (7 * GUN)));
+  if (D?.ligV && D.yaris) { for (const [tf, ad] of [["1d", "Aday Ligi, günlük"], ["4h", "Aday Ligi, 4 saat"]]) ekle(ad, D.yaris.bas, [[gunSay(D.lig?.[tf + "|1"]), 60, false, "gün"]]); ekle("Puan Yarışı", D.yaris.bas, [[g(D.yaris.bas), 60, true, "gün"], [D.yaris.elenen, 20, 0, "elenen"]]); }
+  if (P?.kirAday) ekle("Günlük Kırılım Adayı", P.kirAday.bas, [[gunSay(P.kirAday.kar), 40, false, "gün"], [P.kirAday.kar.n, 100, 0, "işlem"]]);
+  for (const [k, ad] of [["spot", "Spot Çekirdek Kasa"], ["cekirdek", "Çekirdek Kasa"]]) if (P?.[k]?.bas) { const h = hafta(P[k].bas); ekle(ad, P[k].bas, [[h, 26, false, "hafta"]]); const x = o.at(-1); x.tarih = (Math.ceil((P[k].bas + 3 * GUN) / (7 * GUN)) + 26) * 7 * GUN - 3 * GUN; }
+  return o.sort((a, b) => a.tarih - b.tarih);
+}
+// İşlem öncesi kontrol (saf): yeni pozisyon için uyarılar. Engellemez. x: { c, a, g, s, h } · k: { kasa, riskY, px, atr, gun: günlük Supertrend yönü, uzak: { tf, pyz } | null, benzer: [coin] }
+export function onKontrol(x, k) {
+  const o = [], y = (v, n = 1) => "%" + (v * 100).toFixed(n).replace(".", ","), ek = (tip, m) => o.push({ tip, m }); if (!(x.g > 0)) return { liste: o, adet: null }; const birim = x.s > 0 && x.s < x.g ? x.g - x.s : null, adet = birim && k.kasa > 0 && k.riskY > 0 ? Math.min(k.kasa * k.riskY / 100 / birim, k.kasa / x.g) : null;
+  if (!(x.s > 0)) ek("kotu", "Stop yok: kaybın nerede duracağı belli değil."); else if (!birim) ek("kotu", "Stop girişin üstünde ya da aynı; alım için altında olmalı.");
+  if (birim && x.a > 0 && k.kasa > 0) { const r = birim * x.a / k.kasa; ek(r > k.riskY / 100 * 1.05 ? "kotu" : "iyi", `Stop çalışırsa kasanın ${y(r)} kadarı gider (sınırın ${y(k.riskY / 100)}).`); }
+  if (x.a > 0 && k.kasa > 0 && x.a * x.g > k.kasa) ek("kotu", "Tutar kasandan büyük; spotta kaldıraç yok.");
+  if (birim && k.atr > 0 && birim < k.atr) ek("uyari", "Stop çok yakın: 4 saatlik normal dalgalanmadan dar.");
+  if (birim && x.h > 0) { const R = (x.h - x.g) / birim; ek(R < 1.5 ? "uyari" : "iyi", R > 0 ? `Hedef, riskin ${R.toFixed(1).replace(".", ",")} katı.` : "Hedef girişin altında."); }
+  if (k.px > 0 && Math.abs(x.g / k.px - 1) > 0.02) ek("uyari", `Giriş, canlı fiyattan ${y(Math.abs(x.g / k.px - 1))} uzak.`);
+  if (k.gun === -1) ek("uyari", "Günlük trend aşağı."); else if (k.gun === 1) ek("iyi", "Günlük trend yukarı.");
+  if (k.uzak) ek("uyari", `Botun açık ${k.uzak.tf} sinyali düşük puanlı (${k.uzak.pyz}).`); if (k.benzer?.length) ek("uyari", `Elindeki ${k.benzer.join(", ")} ile birlikte hareket ediyor; aynı riski büyütür.`);
+  return { liste: o, adet };
+}
+export const birlikte = (a, b, N = 60) => { if (!(a?.length > N) || !(b?.length > N)) return null; const x = getiri(a.slice(-N - 1)), y = getiri(b.slice(-N - 1)); return kov(x, y) / Math.sqrt(kov(x, x) * kov(y, y)); };

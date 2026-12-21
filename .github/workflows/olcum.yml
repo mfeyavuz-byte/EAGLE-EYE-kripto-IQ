@@ -5,11 +5,12 @@ name: Ölçüm
 on:
   schedule:
     - cron: "15 3 * * 0"
+    - cron: "30 4 5 1,4,7,10 *"   # Süzgeç Nöbeti: üç ayda bir yeni aday model
   workflow_dispatch:
     inputs:
       is:
         type: choice
-        options: [haftalik, tur1, tur7, tur8]
+        options: [haftalik, tur1, tur7, tur8, tur9, nobet]
         default: haftalik
       son:
         description: "Son gün (tur1 / tur7)"
@@ -17,10 +18,10 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: olcum-${{ inputs.is || 'haftalik' }}
+  group: olcum-${{ inputs.is || github.event.schedule }}
 jobs:
   haftalik:
-    if: github.event_name == 'schedule' || inputs.is == 'haftalik'
+    if: github.event.schedule == '15 3 * * 0' || inputs.is == 'haftalik'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -31,23 +32,25 @@ jobs:
       - run: SON=$(date -u +%F) node research/olc.mjs 1d 4h
       - run: bash tools/olcum-kaydet.sh "📒 Haftalık ölçüm güncellendi"
   parca:
-    if: inputs.is == 'tur1' || inputs.is == 'tur7' || inputs.is == 'tur8'
+    if: github.event.schedule == '30 4 5 1,4,7,10 *' || (inputs.is && inputs.is != 'haftalik')
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
       matrix:
-        tf: ${{ fromJSON(inputs.is == 'tur1' && '["1d","4h","1h","15m"]' || inputs.is == 'tur8' && '["1d","4h","1h"]' || '["1d","4h"]') }}
+        tf: ${{ fromJSON(inputs.is == 'tur1' && '["1d","4h","1h","15m"]' || inputs.is == 'tur8' && '["1d","4h","1h"]' || inputs.is == 'tur9' && '["1d"]' || '["1d","4h"]') }}
     env:
       SON: ${{ inputs.son }}
       VERI_DIR: ${{ github.workspace }}/../veri
-      IS: ${{ inputs.is }}
+      IS: ${{ inputs.is || 'nobet' }}
       TF: ${{ matrix.tf }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: "22" }
       - run: git clone -q --depth 1 https://github.com/mfeyavuz-byte/EAGLE-EYE-US-IQ.git ../abd-bot
-      - run: if [ "$IS" = tur1 ]; then node research/olc.mjs "$TF"; else node --max-old-space-size=12000 "research/$IS.mjs" "$TF"; fi
+      - run: |
+          export SON="${SON:-$(date -u -d yesterday +%F)}"
+          if [ "$IS" = tur1 ]; then node research/olc.mjs "$TF"; elif [ "$IS" = nobet ]; then node --max-old-space-size=12000 research/tur8.mjs "$TF"; else node --max-old-space-size=12000 "research/$IS.mjs" "$TF"; fi
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.tf }}
@@ -62,5 +65,5 @@ jobs:
         with: { node-version: "22" }
       - uses: actions/download-artifact@v4
         with: { path: parca }
-      - env: { IS: "${{ inputs.is }}" }
-        run: node research/topla.mjs "$IS" parca && rm -rf parca && bash tools/olcum-kaydet.sh "📒 Ölçüm sonucu ($IS)"
+      - env: { IS: "${{ inputs.is || 'nobet' }}", DURUM: durum-panel.json }
+        run: git fetch -q --depth 1 origin durum && git show FETCH_HEAD:panel.json > durum-panel.json && node research/topla.mjs "$IS" parca && rm -rf parca durum-panel.json && bash tools/olcum-kaydet.sh "📒 Ölçüm sonucu ($IS)"

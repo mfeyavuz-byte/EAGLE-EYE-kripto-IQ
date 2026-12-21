@@ -1,11 +1,21 @@
 // Çekirdek Kasa ekranı (Kâğıt Kasa içinde ikinci görünüm) — yalnız simülasyon
+import { SC, degerS, tutS } from "../core/spot-cekirdek.mjs";
 import { S, bosKart, esc, fp, kiv, once, px, ry, satir, stat, usd } from "../app.mjs";
 import { C } from "../core/cekirdek.mjs";
 import { vadeliFiyat } from "../core/vadeli-defter.mjs";
 
 const yz = (x, n = 1) => `${x < 0 ? "−" : ""}%${Math.abs(x * 100).toFixed(n).replace(".", ",")}`;
 const YON = y => (y > 0 ? '<b class="C">Uzun</b>' : y < 0 ? '<b class="P">Kısa</b>' : "<b>Nakit</b>");
-export const kasaSec = () => `<div class="seg" style="margin-top:12px">${[["", "Sinyal Kasası"], ["cek", "Çekirdek Kasa"]].map(([k, a]) => `<button data-kas="${k}" class="${(S.kas || "") === k ? "on" : ""}">${a}</button>`).join("")}</div>`;
+export const kasaSec = () => `<div class="seg" style="margin-top:12px">${[["", "Sinyal"], ["spot", "Spot Çekirdek"], ["cek", "Çekirdek"]].map(([k, a]) => `<button data-kas="${k}" class="${(S.kas || "") === k ? "on" : ""}">${a}</button>`).join("")}</div>`;
+// Spot Çekirdek Kasa: gerçek spot hesapta birebir uygulanabilen kural
+export function pSpot() {
+  const D = S.bot.spot, r9 = S.olcum?.tur9?.sonuc?.find(x => x.k === "BTC + ETH"), serit = `<p class="kv">${r9?.gecerDd ? "✅ Riski azalttığı ölçümde görüldü; getiri üstünlüğü kanıtlanmadı." : "ℹ️ Bilgi, kanıtlanmadı."} Kâğıt hesap: yalnız BTC, ETH ve nakit. Kaldıraç ve açığa satış yok.</p>`; if (!D?.g) return serit + bosKart("Spot kasa botun bir sonraki turunda başlar.");
+  const p = c => px(c) || 0, haz = SC.COIN.every(c => p(c) > 0), E = haz ? degerS(D, p) : D.egri.at(-1)[1], T = haz ? tutS(D, p) : D.egri.at(-1)[2], g = E / SC.BAS - 1, dus = j => { let z = 0, d = 0; for (const x of D.egri) { z = Math.max(z, x[j]); d = Math.max(d, 1 - x[j] / z); } return d; }, nakit = 1 - SC.COIN.reduce((s, c) => s + SC.PAY * D.kad[c], 0), yp = v => `%${(v * 100).toFixed(v * 100 % 1 ? 1 : 0).replace(".", ",")}`;
+  return `${serit}<div class="card"><div class="t"><span>Spot çekirdek kasa (sanal para)</span><span>${new Date(D.bas).toLocaleDateString("tr-TR")} başladı</span></div><div class="sp-px tn" style="margin:0">${usd(E)}</div><b>${ry(g)}</b>${D.egri.length > 2 ? `<div>${kiv(D.egri.map(x => x[1]), g >= 0 ? "#387744" : "#d54d4d")}</div>` : ""}</div>
+<h2>Bugünkü Hedef Pay</h2><div class="stats">${SC.COIN.map(c => stat(c, yp(SC.PAY * D.kad[c]))).join("")}${stat("Nakit", yp(nakit))}</div>
+<h2>Alıp Tutmaya Karşı</h2><div class="card"><div class="hrow"><span><b>Bu kasa</b><br><small class="kv">en büyük düşüş ${yp(dus(1))}</small></span><b>${ry(g)}</b></div><div class="hrow"><span><b>Yarı BTC, yarı ETH al ve tut</b><br><small class="kv">en büyük düşüş ${yp(dus(2))}</small></span><b>${ry(T / SC.BAS - 1)}</b></div></div>
+<h2>Kural</h2><div class="card"><p style="margin:0">Kasanın en çok yarısı BTC, yarısı ETH. Fiyat 20, 65, 150 ve 200 günlük ortalamaların kaçının üstündeyse payın o kadar çeyreği alınır; dördünün de altındaysa hepsi nakittedir. Her gün 03:00'te bakılır.</p>${r9 ? `<p style="margin:8px 0 0"><b>Geçmişte (BTC + ETH):</b> en büyük düşüş ${yp(r9.kural.dd)}; ortalama aynı payı hep tutunca ${yp(r9.sabit.dd)}, tam alıp tutunca ${yp(r9.tut.dd)}.</p>` : ""}</div>${D.olay.length ? `<h2>Son Değişiklikler</h2><div class="card">${D.olay.slice(0, 12).map(o => `<div class="hrow"><span><b>${esc(o.coin)}</b> payı ${o.once == null ? "başladı" : yp(SC.PAY * o.once)} → <b>${yp(SC.PAY * o.k)}</b></span><small class="kv">${once(o.t)}</small></div>`).join("")}</div>` : ""}`;
+}
 export function pCekirdek() {
   const B = S.bot, D = B.cekirdek, serit = `<p class="kv">ℹ️ Kâğıt hesap, ölçüm amaçlıdır. BTC ve ETH trendi ile funding geliri yarı yarıya; kuralları kasa başlamadan sabitlendi.</p>`;
   if (!D?.t || !D.w) return serit + bosKart("Çekirdek kasa botun bir sonraki turunda başlar.");

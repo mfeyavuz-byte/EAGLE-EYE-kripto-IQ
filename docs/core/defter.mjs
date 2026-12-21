@@ -1,6 +1,6 @@
 // Sinyal defteri + canlı karne + kâğıt kasa — saf. Kural ölçümle aynı: sinyal mumu kapanır, sonraki açılıştan giriş, HEDEF çıkışı, maliyet %0,30.
 // Yeniden başlamaya dayanıklı: her coin|tf için son işlenen mum tutulur, aradaki kapanışlar sırayla işlenir.
-import { ligYaz, uzakMi } from "./aday.mjs";
+import { ligYaz, uzakMi, PUAN_SR } from "./aday.mjs";
 import { hesapla, uyanlar, yurut, plan, kademeli, KANIT, SURUM } from "./motor.mjs";
 import { GEREK_GUN, gunEkle, gunSay, gunKur } from "./sayim.mjs";
 import { TF_MS } from "./veri.mjs";
@@ -29,7 +29,7 @@ function kapatK(K, id, net) { const i = K.poz.findIndex(p => p.id === id); if (i
 export function isle(D, coin, tf, seri, etiketci = null) {
   const m = seri.at(-1)?.kapali ? seri : seri.slice(0, -1), ac = [], kap = [], anahtar = `${coin}|${tf}`; if (m.length < 2) return { ac, kap };
   const ik = m.length - 1, once = D.son[anahtar]; if (once >= m[ik].t) return { ac, kap };
-  if (once == null) { D.son[anahtar] = m[ik].t; return { ac, kap }; }   // ilk görülen coin: geriye dönük giriş yok
+  if (once == null) { D.son[anahtar] = m[ik].t; (D.ilkM ??= {})[anahtar] = m[ik].t; return { ac, kap }; }   // ilk görülen coin: geriye dönük giriş yok
   const G = hesapla(m), yer = new Map(m.map((x, i) => [x.t, i]));
   const kapat = i => { for (const a of D.acik.filter(a => a.coin === coin && a.tf === tf)) {
     const g = yer.get(a.t0), sil = () => { D.acik.splice(D.acik.indexOf(a), 1); };
@@ -59,7 +59,7 @@ export function isle(D, coin, tf, seri, etiketci = null) {
 }
 // Puan yarışı: aynı gün başlayan iki kasa. A her sinyale girer, B düşük puanlıya girmez; tek fark budur. Puan gelince (en geç 5 dk) aynı giriş fiyatıyla karar verilir.
 const kasalar = D => [D.kasa, D.yaris?.A, D.yaris?.B].filter(Boolean);
-export const bosYaris = t => { const k = () => ({ nakit: KASA.BAS, poz: [], islem: 0, egri: [] }); return { bas: t, elenen: 0, A: k(), B: k() }; };
+export const bosYaris = t => { const k = () => ({ nakit: KASA.BAS, poz: [], islem: 0, egri: [] }); return { v: PUAN_SR, bas: t, elenen: 0, A: k(), B: k() }; };
 function yarisKarar(D, a) { const Y = D.yaris; if (!Y || a.yr || a.t0 < Y.bas || !KASA.TF.includes(a.tf)) return; a.yr = 1; const al = K => kasaAl({ kasa: K, karne: D.karne, kor: D.kor }, a); al(Y.A); if (uzakMi(a)) Y.elenen++; else al(Y.B); }
 export function yarisIsle(D, simdi) { for (const a of D.acik) if (a.sec != null || simdi - a.t0 >= 3e5) yarisKarar(D, a); }
 export function kasaDeger(D, fiyat) { return D.kasa.nakit + D.kasa.poz.reduce((s, p) => s + p.tutar * (fiyat(p.coin) > 0 ? fiyat(p.coin) / p.giris : 1), 0); }

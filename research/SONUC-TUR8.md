@@ -35,4 +35,4 @@ Sinyalden 10 mum sonra coinin piyasaya göre farkı, test dönemi:
 - **Aday Ligi:** model donduruldu, her yeni sinyale puan yazıyor; şart ön kayıttaki gibi (60 ayrı gün).
 - **Sonuç görüldükten sonra seçilenler (kanıt sayılmaz):** puanın yalnız günlük ve 4 saatte gösterilmesi, "Uzak dur" sınırının en alt %40 olması, Puan Yarışı kasaları.
 - **Puan Yarışı kuralı (yarış başlamadan yazıldı):** A her sinyale, B puanı 40'ın altındakiler dışında her sinyale girer; aynı gün, aynı para. En az 60 gün ve 20 elenen sinyalden sonra bakılır: B'nin getirisi A'dan yüksek ve en büyük düşüşü A'dan düşükse süzgeç ana kasaya önerilir, değilse kaldırılması konuşulur.
-- **Bilinen fark:** canlıda piyasa genişliği botun izlediği coinlerden, ölçümde bütün likit evrenden hesaplanır.
+- **Giderilen fark (2026-12-21):** canlı piyasa genişliği ve göreli güç artık botun izlediği coinlerden değil, ölçümdeki gibi 30 günlük ort. hacmi ≥ 10 Mn$ olan evrenden hesaplanıyor. Hesap değiştiği için Aday Ligi ve Puan Yarışı aynı gün sıfırdan başlatıldı.

@@ -3,6 +3,7 @@
 
 | Tarih | İstek / karar | Durum |
 |---|---|---|
+| 2026-12-21 | 7 öneri: puanı ölçümle eşitle, Portföy Riski, BTC ve ETH Planı, Günlük Sağlama, Günlük Kırılım Adayı, Senin Karnen, sade ana sayfa | ✅ |
 | 2026-12-21 | Sinyalleri mükemmelleştir (7 öneri: röntgen, akış, süzgeç, günün en iyisi, teyit, çıkış, Aday Ligi) | ✅ ölçüldü, geçen yok; Aday Ligi canlıda |
 | 2026-12-21 | 5 öneri: Uzak Dur, puana göre sıralama, Kâğıt Kasa B, akıllı bildirim, Günün Kararı notu | ✅ bilgi amaçlı |
 | 2026-12-21 | 10 öneri: bağımsız sayım, 7. tur, gerçek maliyet, trade yedeği, Günün Kararı, elimdekiler uyarısı, anında açılış, bot sustu, kural sürümü, Çekirdek Kasa B | ✅ 7. turda geçen yok |

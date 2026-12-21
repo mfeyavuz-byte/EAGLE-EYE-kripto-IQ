@@ -43,6 +43,7 @@ Hedef: 7/24 canlı Binance verisiyle çalışan, ölçülmüş kurallarla anlık
 | 2i 7. tur: kısa sinyal, spot çıkışı | ✅ 32 denemede geçen yok (`research/SONUC-TUR7.md`); ölçümler artık GitHub Actions'ta |
 | 2j Doğruluk paketi | ✅ bağımsız gün sayımı, gerçek maliyet, kural sürümü, Çekirdek Kasa B, trade yedeği, Günün Kararı, mum saklama |
 | 2k 8. tur: sinyal seçimi | ✅ 33 denemede geçen yok; süzgeç günlük ve 4 saatte kötüyü ayıklıyor (`research/SONUC-TUR8.md`) → Aday Ligi, Puan Yarışı |
+| 2l Canlı sınav sağlamlığı | ✅ puan bağlamı bütün likit evrenden, günlük sağlama, Günlük Kırılım Adayı (`research/ON-KAYIT-KIRILIM-ADAY.md`) |
 | 3 Canlı Site | ✅ https://mfeyavuz-byte.github.io/EAGLE-EYE-kripto-IQ/ |
 | 4 7/24 Bot | ✅ `.github/workflows/bot.yml` zinciri, durum `durum` dalında |
 | 5 Bildirim | ✅ site bildirimi + Telegram + ntfy; sırları (TG_TOKEN, TG_CHAT ya da NTFY_TOPIC) kullanıcı ekler |

@@ -1,5 +1,5 @@
 // EAGLE EYE: kriptoIQ SW — v1 (kripto ayrı bot, default crypto sayfası)
-const CACHE = 'kriptoiq-v28';
+const CACHE = 'kriptoiq-v29';
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();

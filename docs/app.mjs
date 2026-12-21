@@ -15,7 +15,7 @@ import { uyanlarK } from "./core/vadeli.mjs";
 import { trendYon } from "./core/cekirdek.mjs";
 import { OZ_AD } from "./core/suzgec.mjs";
 import { PUANLI, uzakMi } from "./core/aday.mjs";
-import { derinlik, likTopla, kiyasHesap, csvMetni, bugunAday, gununKarari, tradeUyari, yedekYap, yedekOku } from "./ekran/hesap.mjs";
+import { derinlik, likTopla, kiyasHesap, csvMetni, trendPlani, bugunAday, gununKarari, tradeUyari, yedekYap, yedekOku } from "./ekran/hesap.mjs";
 const altYaz = () => { $("#cAlt").innerHTML = coinAlt(cc); derinYaz(cc); };
 // ısı rengi (yüzde değişim → yeşil/kırmızı yoğunluk)
 export const isiRenk = d => d == null ? "#9a9a9a" : `rgba(${d >= 0 ? "56,119,68" : "213,77,77"},${Math.min(0.85, 0.15 + Math.abs(d) * 8)})`;
@@ -77,6 +77,11 @@ const genislik = () => { let u = 0, n = 0, a = 0, b = 0; for (const { coin } of 
 const sonK = (c, tf) => { const d = S.A?.al(c + "USDT", tf), G = S.GS.get(c + tf)?.G; return d?.length && G ? [G, Math.min(G.c.length, d.length) - (d.at(-1).kapali ? 1 : 2)] : [null, -1]; };
 export function pozUyari(t) { const [G, i] = sonK(t.c, "4h"), [D, j] = sonK(t.c, "1d"); let k4 = false; if (G) for (let n = Math.max(0, i - 5); n <= i; n++) if (uyanlarK(G, n).includes("TREND_K")) k4 = true; return tradeUyari({ px: px(t.c), s: t.s, atr: G?.atr[i], gun: D?.st.yon[j], kisa4: k4 }); }
 const bugunNot = D => { const n = bugunAday(D, Date.now()); return n == null ? "" : `<p style="margin:8px 0 0">${n ? `Bugün yüksek puanlı <b>${n}</b> sinyal var. <a class="sym-l" href="#/sinyal">Sinyallere bak ›</a>` : "Bugün yüksek puanlı sinyal yok. <b>Beklemek de bir karar.</b>"}</p>`; };
+// BTC ve ETH planı: 7. turun günlük Supertrend kuralı; ana sayfada iki satır
+export function planKart() {
+  const R = ["BTC", "ETH"].map(c => { const [G, i] = sonK(c, "1d"), p = G ? trendPlani(G, i, px(c)) : null; return p ? `<a class="hrow" href="#/c/${c}" style="color:inherit;text-decoration:none"><span><b>${c}</b> <b class="${p.yon > 0 ? "C" : "P"}">${p.yon > 0 ? "Trend yukarı" : "Trend aşağı"}</b><br><small class="kv">${p.gun} gündür · kural: ${p.yon > 0 ? "elde tut" : "nakitte bekle"}</small></span><span style="text-align:right;white-space:nowrap"><b class="tn">${fp(p.donus)}</b><br><small class="kv">${p.yon > 0 ? "altında" : "üstünde"} döner · ${yz(p.uzak, 1)}</small></span></a>` : ""; }).join("");
+  return R ? `<h2>BTC ve ETH Planı</h2><div class="card">${R}<p class="kv" style="margin-bottom:0">ℹ️ Günlük Supertrend, günlük kapanışa bakar. Ölçümde en büyük düşüşü %68'den %42'ye indirdi; getiri üstünlüğü kanıtlanmadı.</p></div>` : "";
+}
 export function kararKart() {
   const y = c => { const m = S.A?.al(c + "USDT", "1d")?.filter(x => x.kapali); return m ? trendYon(m.map(x => x.c)) : null; }, k = gununKarari({ rejim: S.rej?.durum, btc: y("BTC"), eth: y("ETH"), fng: S.fng?.v }), yas = S.bot ? Date.now() - S.bot.t : null, P = S.trade.map(t => [t.c, pozUyari(t)]).filter(x => x[1].length);
   return `${yas > 20 * 6e4 ? `<div class="banner" style="background:#fdf0d8;border-color:#eed6a4">⚠️ Bot ${once(S.bot.t)} sustu. Canlı fiyat ve grafik çalışır; karne ve kasalar bot dönünce güncellenir.</div>` : ""}${k ? `<div class="card" style="margin-top:8px"><small class="kv">Günün Kararı</small><div style="font-size:18px;font-weight:800;margin:2px 0" class="${k.ton === "dn" ? "P" : k.ton === "up" ? "C" : ""}">${k.baslik}</div><span class="kv">${k.neden}</span>${bugunNot(S.bot?.defter)}${KANIT.size ? "" : `<p class="kv" style="margin-bottom:0">ℹ️ Ölçümü geçen alım kuralı henüz yok.</p>`}</div>` : ""}${P.length ? `<a class="card" href="#/port/pTrade" style="display:block;color:inherit;text-decoration:none">⚠️ <b>Elimdekiler:</b> ${P.map(([c, u]) => `${esc(c)} (${u.join(", ").toLocaleLowerCase("tr-TR")})`).join(" · ")}</a>` : ""}`;

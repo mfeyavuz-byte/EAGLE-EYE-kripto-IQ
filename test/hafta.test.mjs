@@ -1,0 +1,8 @@
+import test from "node:test"; import assert from "node:assert/strict";
+import { kiyasEkle, haftaOzet, haftaMetni } from "../docs/core/hafta.mjs"; import { olasilikModeli, tahmin, GEREK } from "../docs/core/olasilik.mjs"; import { bosV, isleV } from "../docs/core/vadeli-defter.mjs";
+const G = 864e5;
+test("haftalık özet: 7 gün penceresi, yönler ayrı", () => { let K = []; for (let i = 0; i <= 10; i++) K = kiyasEkle(K, i * G, 100 + i, 100 - i, 50 + i); assert.equal(kiyasEkle(K, 10 * G + 5, 1, 1, 1).length, 11);
+  const h = haftaOzet({ kiyas: K, defter: { kapali: [{ t1: 9 * G, net: 0.02 }, { t1: 1 * G, net: -1 }] }, vadeli: { kapali: [{ t1: 9 * G, net: -0.01, yon: -1 }] } }, 10 * G); assert.ok(Math.abs(h.spotKasa - (110 / 103 - 1)) < 1e-9 && Math.abs(h.btc - (60 / 53 - 1)) < 1e-9); assert.equal(h.spot.n, 1); assert.equal(h.uzun.n, 0); assert.equal(h.kisa.n, 1); assert.ok(!/undefined|NaN/.test(haftaMetni(h)) && !/undefined|NaN/.test(haftaMetni(haftaOzet({}, 0)))); });
+let z = 5; const r = () => (z = (z * 16807) % 2147483647) / 2147483647;
+const uret = (n, etki) => Array.from({ length: n }, (_, i) => { const iyi = r() < 0.5; return { tf: "4h", kurulum: "DIP", et: iyi ? ["rs"] : [], t0: i * G, t1: i * G + 5, net: r() < (etki ? (iyi ? 0.8 : 0.2) : 0.4) ? 0.01 : -0.01 }; });
+test("olasılık: az veride kapalı, gerçek etkide açılır, gürültüde taban oranı sınar", () => { assert.equal(olasilikModeli(uret(GEREK - 1, true)).hazir, false); const o = olasilikModeli(uret(350, true)); assert.ok(o.hazir && o.brier < o.taban); assert.ok(tahmin(o.M, { tf: "4h", kurulum: "DIP", et: ["rs"] }) > 0.55); const g = olasilikModeli(uret(350, false)); assert.equal(g.hazir, g.brier < g.taban); });

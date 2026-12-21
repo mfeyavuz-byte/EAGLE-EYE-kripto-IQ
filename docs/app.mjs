@@ -20,8 +20,10 @@ import { hesapla, tara, rejim, KURULUMLAR, rsPuan, rsSirala, KANIT, plan } from 
 import { hmmBtc, HMM_AD } from "./core/hmm.mjs";
 import { elliott } from "./core/gosterge.mjs";
 import { alarmOku, alarmYaz, denetle, alarmMetni, TURLER } from "./core/alarm.mjs";
+import { olasilikModeli, tahmin } from "./core/olasilik.mjs";
 import { ETIKET, etiketle, dagitimGunu, kaliteNotu, uyumsuz } from "./core/etiket.mjs";
 // Kalibrasyon: kapanan sinyallerin kalite notuna göre kazanma oranı; bir notta ≥ 30 sonuç varsa kartta "isabet" gösterilir
+let OLM = null, olA = ""; export const olasilik = () => { const L = S.bot?.defter?.kapali || [], a = L.length + "|" + (L[0]?.id || ""); if (olA !== a) { olA = a; OLM = olasilikModeli(L); } return OLM || { n: 0, hazir: false }; };
 let KAL = { n: -1 }; export const kalib = () => { const L = S.bot?.defter?.kapali || []; if (KAL.n === L.length) return KAL; KAL = { n: L.length }; for (const k of L) { const x = (KAL[kaliteNotu(k.et)] ??= { n: 0, kaz: 0, net: 0 }); x.n++; if (k.net > 0) x.kaz++; x.net += k.net; } return KAL; };
 import { kelly, kasaDeger, KASA, OTOPSI } from "./core/defter.mjs";
 // Aşınma (sıfır toplam 7): kurulumun son yarısı ilk yarısının yarısından kötüyse ağırlık ½
@@ -56,7 +58,7 @@ export function sinKart(x) {
   const e = x.et || [], kacti = x.sapma > 1.5, boz = x.sapma < -1.5;
   return `<div class="sc"><a href="#/c/${x.coin}"><div class="hz"><span class="hl" style="color:inherit">${logo(x.coin)}<span><b>${x.coin}</b> <span class="tg b">${TFAD[x.tf]}</span><br><small class="kv">${KURULUMLAR[x.kurulum].ad} · ${x.kesin ? once(x.t + { "15m": 9e5, "1h": 36e5, "4h": 144e5, "1d": 864e5 }[x.tf]) : "mum henüz kapanmadı"}</small></span></span><span style="text-align:right;color:inherit"><b class="tn">${fiy(x.coin)}</b><br>${dgs(x.coin)}</span></div>
 <div class="lv"><div><small>Giriş</small><b>${fp(x.giris)}</b></div><div><small>Stop · ${yz(x.stop / x.giris - 1, 1)}</small><b class="P">${fp(x.stop)}</b></div><div><small>Hedef · ${yz(x.hedef / x.giris - 1, 1)}</small><b class="C">${fp(x.hedef)}</b></div></div>
-<div>${x.kanit ? '<span class="tg">✅ Ölçümü geçti</span>' : '<span class="tg b">ℹ️ Bilgi · kanıtlanmadı</span>'}${x.kesin ? "" : '<span class="tg w">⏳ Oluşuyor</span>'}${kacti ? '<span class="tg w">Giriş kaçtı</span>' : boz ? '<span class="tg r">Bozuluyor</span>' : ""}${(() => { const N = kaliteNotu(e), b = kalib()[N]; return `<span class="tg ${N === "A" ? "" : N === "C" ? "r" : "b"}" title="Kalite notu: olumlu − olumsuz etiket (A ≥ 2, C < 0)">Not ${N}${b?.n >= 30 ? ` · isabet %${Math.round(100 * b.kaz / b.n)}` : ""}</span>`; })()}${e.map(k => `<span class="tg ${ETIKET[k][1] > 0 ? "" : "w"}" title="${esc(ETIKET[k][2])}">${ETIKET[k][0]}</span>`).join("")}</div></a></div>`;
+<div>${x.kanit ? '<span class="tg">✅ Ölçümü geçti</span>' : '<span class="tg b">ℹ️ Bilgi · kanıtlanmadı</span>'}${x.kesin ? "" : '<span class="tg w">⏳ Oluşuyor</span>'}${kacti ? '<span class="tg w">Giriş kaçtı</span>' : boz ? '<span class="tg r">Bozuluyor</span>' : ""}${(() => { const N = kaliteNotu(e), b = kalib()[N]; return `<span class="tg ${N === "A" ? "" : N === "C" ? "r" : "b"}" title="Kalite notu: olumlu − olumsuz etiket (A ≥ 2, C < 0)">Not ${N}${b?.n >= 30 ? ` · isabet %${Math.round(100 * b.kaz / b.n)}` : ""}</span>`; })()}${(() => { const o = olasilik(); return o.hazir ? `<span class="tg b" title="Canlı karneden öğrenen tahmin; garanti değildir">Olasılık %${Math.round(100 * tahmin(o.M, { ...x, et: e, rj: S.rej?.durum }))}</span>` : ""; })()}${e.map(k => `<span class="tg ${ETIKET[k][1] > 0 ? "" : "w"}" title="${esc(ETIKET[k][2])}">${ETIKET[k][0]}</span>`).join("")}</div></a></div>`;
 }
 
 /* ——— ekranlar ——— */

@@ -12,14 +12,16 @@ export function fonla(D, fund, simdi) {
   for (const s = Math.floor(simdi / SEKIZ); D.slot < s;) { D.slot++; for (const a of D.acik) if (a.t0 < D.slot * SEKIZ) a.fon += D.fund[a.coin] || 0; }
 }
 export const riskPay = K => V.RISK * (K.seri >= 5 ? 0.5 : 1);
+// Kasaya alır ya da almama nedenini döndürür (ekranda "neden açılmadı")
 function al(D, a, kor) {
   const K = D.kasa, P = K.poz, x = D.karne[`${a.tf}|${a.kurulum}`], d = a.d, f = D.fund[a.coin] || 0, gun = Math.floor(a.t0 / 864e5), haf = Math.floor((a.t0 + 3 * 864e5) / 6048e5);
   if (K.gun?.g !== gun) K.gun = { g: gun, bas: K.E }; if (K.hafta?.w !== haf) K.hafta = { w: haf, bas: K.E };
-  if (!KASA_TF.includes(a.tf) || a.L < 1 || K.E <= 0 || P.length >= V.ENCOK || P.some(p => p.coin === a.coin) || a.yon * f > V.FUND || (x?.n >= 30 && x.net <= 0)) return;
-  if (K.E / K.gun.bas - 1 <= V.GUN || K.E / K.hafta.bas - 1 <= V.HAFTA) return;
-  if (kor && P.filter(p => p.yon === a.yon && (kor(a.coin, p.coin) ?? 0) > 0.8).length >= 2) return;
+  if (!KASA_TF.includes(a.tf)) return "1 saatlik sinyal yalnız ölçülür"; if (a.L < 1) return "stop çok geniş (kaldıraç 1x altı)"; if (K.E <= 0) return "kasa boş"; if (P.length >= V.ENCOK) return `en çok ${V.ENCOK} pozisyon dolu`;
+  if (P.some(p => p.coin === a.coin)) return "bu coinde pozisyon var"; if (a.yon * f > V.FUND) return "funding kalabalık yönde"; if (x?.n >= 30 && x.net <= 0) return "kurulumun karnesi eksi";
+  if (K.E / K.gun.bas - 1 <= V.GUN) return "günlük zarar freni"; if (K.E / K.hafta.bas - 1 <= V.HAFTA) return "haftalık zarar freni";
+  if (kor && P.filter(p => p.yon === a.yon && (kor(a.coin, p.coin) ?? 0) > 0.8).length >= 2) return "aynı kümede 2 pozisyon var";
   const nom = Math.min(riskPay(K) * K.E / d, V.HESAP * K.E - top(P.map(p => p.nom)), (V.TEMINAT * K.E - top(P.map(p => p.nom / p.L))) * a.L, (V.TOPRISK * K.E - top(P.map(p => p.nom * p.d))) / d);
-  if (nom >= 10) P.push({ id: a.id, coin: a.coin, tf: a.tf, kurulum: a.kurulum, yon: a.yon, t: a.t0, giris: a.giris, stop: a.stop, hedef: a.hedef, d, L: a.L, liq: a.liq, nom });
+  if (!(nom >= 10)) return "risk ya da teminat sınırı dolu"; P.push({ id: a.id, coin: a.coin, tf: a.tf, kurulum: a.kurulum, yon: a.yon, t: a.t0, giris: a.giris, stop: a.stop, hedef: a.hedef, d, L: a.L, liq: a.liq, nom });
 }
 function kapa(D, id, s, fon) { const K = D.kasa, i = K.poz.findIndex(p => p.id === id); if (i < 0) return; const p = K.poz.splice(i, 1)[0]; K.E += p.nom * s.net; K.fon += p.nom * -p.yon * fon; K.islem++; if (s.tasfiye) K.tas++; K.seri = s.net > 0 ? 0 : (K.seri || 0) + 1; }
 
@@ -44,7 +46,7 @@ export function isleV(D, coin, tf, seri, kor = null) {
       if (D.acik.some(a => a.coin === coin && a.tf === tf && a.kurulum === k)) continue;
       const t0 = G.t[i] + TF_MS[tf]; if (i < ik && G.t[i + 1] !== t0) continue; const giris = i < ik ? G.o[i + 1] : seri[i + 1]?.o ?? G.c[i];
       const a = kur({ id: `${coin}|${tf}|${k}|${G.t[i]}`, coin, tf, kurulum: k, yon, t0, atr: G.atr[i], fon: 0 }, giris); if (!(a.stop > 0 && a.hedef > 0 && a.L >= 0.3)) continue;
-      D.acik.push(a); al(D, a, kor);
+      D.acik.push(a); a.neden = al(D, a, kor) || "";
     }
   }
   D.son[ad] = m[ik].t;

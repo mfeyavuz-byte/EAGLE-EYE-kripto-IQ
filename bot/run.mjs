@@ -8,6 +8,7 @@ import { KURULUMLAR, rejim, rsPuan, rsSirala, hesapla } from "../docs/core/motor
 import { ETIKET, etiketle } from "../docs/core/etiket.mjs";
 import { bos, isle, kasaDeger, KASA } from "../docs/core/defter.mjs";
 import { bosV, isleV, fonla, degerV } from "../docs/core/vadeli-defter.mjs";
+import { kiyasEkle, haftaOzet, haftaMetni } from "../docs/core/hafta.mjs";
 import { haberler } from "./haber.mjs";
 import { gonder, gonderilir, satir } from "./bildir.mjs";
 import { vapid, aboneler } from "./push.mjs";
@@ -23,9 +24,11 @@ const DIR = process.env.DURUM_DIR || "durum", SURE = +(process.env.SURE_DK || 33
 let P; try { P = JSON.parse(readFileSync(dosya, "utf8")); } catch (e) { if (e.code !== "ENOENT") { console.error("durum dosyası okunamadı, üzerine yazılmaz:", e.message); process.exit(1); } P = { defter: bos(Date.now()), haber: [], bil: {} }; }
 const D = P.defter, KV = (P.vadeli ??= bosV(Date.now())), F = new Map(), fund = {}, sp = new Map(); let fng = null, rs = {}, rej = null, hata = 0, akis = "";
 const js = async u => { const r = await fetch(u, { signal: AbortSignal.timeout(12000) }); if (!r.ok) throw new Error(r.status); return r.json(); };
-async function funding() {   // Binance vadeli ABD'den kapalı → OKX yedeği (yalnız okuma)
-  try { for (const x of await js("https://fapi.binance.com/fapi/v1/premiumIndex")) fund[x.symbol.replace(/USDT$/, "").replace(/^1000+(?=[A-Z])/, "")] = +x.lastFundingRate; return; } catch {}
-  for (const x of E.slice(0, 40)) { try { const j = await js(`https://www.okx.com/api/v5/public/funding-rate?instId=${x.coin}-USDT-SWAP`); if (j.data?.[0]) fund[x.coin] = +j.data[0].fundingRate; } catch {} await new Promise(r => setTimeout(r, 120)); }
+async function funding() {   // OKX tek istekte bütün sözleşmeler; eksik coin Binance'ten (ABD'den kapalı). Oranlar 8 saate çevrilir. Yalnız okuma.
+  const ad = c => c.replace(/^1000+(?=[A-Z])/, ""), y = {}; let hataO = null;
+  try { for (const x of (await js("https://www.okx.com/api/v5/public/funding-rate?instId=ANY")).data || []) { const m = /^(.+)-USDT-SWAP$/.exec(x.instId), h = (x.nextFundingTime - x.fundingTime) / 36e5, f = parseFloat(x.fundingRate); if (m && Number.isFinite(f)) y[ad(m[1])] = f * 8 / (h > 0 ? h : 8); } } catch (e) { hataO = e; }
+  try { const [P1, I] = await Promise.all([js("https://fapi.binance.com/fapi/v1/premiumIndex"), js("https://fapi.binance.com/fapi/v1/fundingInfo")]), S = new Map(I.map(x => [x.symbol, x.fundingIntervalHours])); for (const x of P1) if (/USDT$/.test(x.symbol) && x.lastFundingRate !== "") y[ad(x.symbol.slice(0, -4))] ??= +x.lastFundingRate * 8 / (S.get(x.symbol) || 8); } catch {}
+  if (!Object.keys(y).length) throw hataO || new Error("funding boş"); Object.assign(fund, y);
 }
 // açık pozisyon (OKX, yalnız okuma): son değer 30 günün tepesinin %2 yakınında mı · dolar endeksi (Yahoo) · piyasa değeri (CoinGecko)
 async function acikPoz() { if (Date.now() - (P.oiT || 0) < 36e5) return; const o = {}, o7 = {}; for (const x of E.slice(0, 50)) { try { const j = await js(`https://www.okx.com/api/v5/rubik/stat/contracts/open-interest-volume?ccy=${x.coin}&period=1D`), v = (j.data || []).slice(0, 30).map(r => +r[1]); if (v.length >= 20) { o[x.coin] = v[0] >= 0.98 * Math.max(...v); if (v[7] > 0) o7[x.coin] = v[0] / v[7] - 1; } } catch {} await new Promise(r => setTimeout(r, 450)); } P.oi = o; P.oi7 = o7; P.oiT = Date.now(); }
@@ -71,6 +74,7 @@ async function bosalt() {
 function yaz() {
   const t = Date.now(), K = D.kasa, v = kasaDeger(D, c => F.get(c)); if (!K.egri.length || t - K.egri.at(-1)[0] >= 36e5) { K.egri.push([t, +v.toFixed(2)]); if (K.egri.length > 2000) K.egri = K.egri.filter((_, i) => i % 2 === 0); }
   const Q = KV.kasa, w = degerV(KV, c => F.get(c)); if (!Q.egri.length || t - Q.egri.at(-1)[0] >= 36e5) { Q.egri.push([t, +w.toFixed(2)]); if (Q.egri.length > 2000) Q.egri = Q.egri.filter((_, i) => i % 2 === 0); }
+  P.kiyas = kiyasEkle(P.kiyas || [], t, v, w, F.get("BTC"));
   Object.assign(P, { t, rej, fng, saglik: { akis, hata, seri: A.seri.size, acik: D.acik.length, bas: t0 }, push: { pub: vapid()?.pub || null, abone: aboneler().length, alarm: AL.length } }); writeFileSync(dosya + ".yeni", JSON.stringify(P)); renameSync(dosya + ".yeni", dosya);
 }
 // mühür satırlarını "muhur" dalına ekle (yalnız Actions'ta MUHUR betiği varsa); başarısızsa satırlar bekler
@@ -90,6 +94,8 @@ let d24 = {}; const gunluk24 = async () => { const o = {}, L = new Set(E.map(x =
 async function ozet() { const g = new Date(Date.now() + 108e5).toISOString().slice(0, 10), s = new Date(Date.now() + 108e5).getUTCHours(); if (s < 9 || P.ozet === g) return; P.ozet = g; const v = kasaDeger(D, c => F.get(c)), y = D.kapali.filter(k => Date.now() - k.t1 < 864e5), yz = d => `${d >= 0 ? "+" : "−"}%${Math.abs(d * 100).toFixed(1)}`;
   const H = Object.entries(d24).sort((a, b) => b[1] - a[1]), Fu = Object.entries(fund).filter(([c]) => likit.has(c)).sort((a, b) => b[1] - a[1]), ac = D.acik.slice(-5).map(a => `${a.coin} ${a.tf}`).join(", ");
   await gonder(`☀️ EAGLE EYE: kriptoIQ · sabah brifingi\n${rej?.durum ?? ""}${fng != null ? ` · korku-açgözlülük ${fng}` : ""}${d24.BTC != null ? ` · BTC 24s ${yz(d24.BTC)}` : ""}\nYükselen: ${H.slice(0, 3).map(([c, d]) => `${c} ${yz(d)}`).join(", ")}\nDüşen: ${H.slice(-3).reverse().map(([c, d]) => `${c} ${yz(d)}`).join(", ")}${Fu.length ? `\nFunding uçları: ${Fu.slice(0, 2).map(([c, f]) => `${c} %${(f * 100).toFixed(3)}`).join(", ")} · ${Fu.slice(-2).map(([c, f]) => `${c} %${(f * 100).toFixed(3)}`).join(", ")}` : ""}\nAçık sinyal ${D.acik.length}${ac ? ` (${ac})` : ""} · son 24 saatte kapanan ${y.length} (${y.filter(k => k.net > 0).length} kârlı)\nKâğıt kasa $${v.toFixed(0)} (%${((v / KASA.BAS - 1) * 100).toFixed(1)})`); }
+// Haftalık özet: pazartesi TR 09:00'dan sonra bir kez
+async function haftalik() { const y = new Date(Date.now() + 108e5), g = y.toISOString().slice(0, 10); if (y.getUTCDay() !== 1 || y.getUTCHours() < 9 || P.haftaG === g) return; const h = haftaOzet(P, Date.now()); if (h.sure < 5) return; P.haftaG = g; await gonder(haftaMetni(h)); }
 // Telegram komutları: yalnız TG_CHAT sohbetinden gelen mesajlara cevap (20 sn'de bir)
 let sonKom = 0;
 async function komutlar() { const T = process.env.TG_TOKEN, C = process.env.TG_CHAT; if (!T || !C || Date.now() - sonKom < 2e4) return; sonKom = Date.now();
@@ -107,7 +113,7 @@ yaz(); await it(); let sonIt = Date.now(), sonYan = Date.now();
 const yeniKod = () => new Promise(r => process.env.GITHUB_SHA ? execFile("git", ["ls-remote", "origin", "refs/heads/main"], { timeout: 20000 }, (e, o) => r(!e && !!o && !o.startsWith(process.env.GITHUB_SHA))) : r(false));
 while (Date.now() - t0 < SURE) {
   await new Promise(r => setTimeout(r, 2000)); await bosalt(); await alarmlar(); await sok(); await dene("komut", komutlar);
-  if (Date.now() - sonYan > 6e5) { sonYan = Date.now(); await yan(); const e = rej?.durum; guncelle(); if (e && e !== rej?.durum) await gonder(`Rejim değişti: ${e} → ${rej.durum}\n${rej.not}`); await ozet(); }
+  if (Date.now() - sonYan > 6e5) { sonYan = Date.now(); await yan(); const e = rej?.durum; guncelle(); if (e && e !== rej?.durum) await gonder(`Rejim değişti: ${e} → ${rej.durum}\n${rej.not}`); await ozet(); await haftalik(); }
   if (Date.now() - sonIt > 3e5) { sonIt = Date.now(); arsivle(); yedekle(); await muhurIt(); yaz(); await it(); if (await yeniKod()) { console.log("yeni kod var"); break; } }
 }
 await bosalt(); await muhurIt(); yaz(); await it(); console.log(`bitti · ${cikti} yeni sinyal · ${hata} hata · akış ${akis}`); A.dur(); process.exit(0);

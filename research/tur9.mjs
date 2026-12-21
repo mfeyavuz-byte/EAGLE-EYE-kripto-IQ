@@ -2,10 +2,10 @@
 import { readFileSync, writeFileSync } from "node:fs"; import { pathToFileURL } from "node:url"; import { al, GUN, SON, JS } from "./ortak.mjs"; import { kademe, SC } from "../docs/core/spot-cekirdek.mjs";
 export const istat = r => { const n = r.length, o = r.reduce((a, b) => a + b, 0) / n, s = Math.sqrt(r.reduce((a, b) => a + (b - o) ** 2, 0) / n); let e = 1, z = 1, dd = 0; for (const x of r) { e *= 1 + x; z = Math.max(z, e); dd = Math.max(dd, 1 - e / z); } return { yil: e ** (365 / n) - 1, sh: s ? o / s * Math.sqrt(365) : 0, dd }; };
 // r: günlük getiri dizileri (coin başına), w: aynı uzunlukta paylar (o günün getirisine uygulanan)
-export const kosu = (R, W, k = 0) => { const n = R[0].length; return Array.from({ length: n }, (_, i) => R.reduce((s, r, c) => { const w = W[c], a = w[(i + k) % n], b = w[(i + k - 1 + n) % n]; return s + (a * r[i] - Math.abs(a - (i ? b : 0)) * SC.MAL) / R.length; }, 0)); };
-export function sinav(R, W) {
-  const n = R[0].length, ort = W.map(w => w.reduce((a, b) => a + b, 0) / n), S = W.map((w, c) => w.map(() => ort[c])), sabit = Array.from({ length: n }, (_, i) => R.reduce((s, r, c) => s + S[c][i] * r[i], 0) / R.length), tut = Array.from({ length: n }, (_, i) => R.reduce((s, r) => s + r[i], 0) / R.length), g = kosu(R, W), a = istat(g), b = istat(sabit), h = n >> 1, yari = [[0, h], [h, n]].map(([x, y]) => [istat(g.slice(x, y)), istat(sabit.slice(x, y))]);
-  let dd = 0, sh = 0, m = 0; for (let k = 30; k <= n - 30; k++) { const x = istat(kosu(R, W, k)); m++; if (x.dd <= a.dd) dd++; if (x.sh >= a.sh) sh++; }
+export const kosu = (R, W, k = 0, mal = SC.MAL) => { const n = R[0].length; return Array.from({ length: n }, (_, i) => R.reduce((s, r, c) => { const w = W[c], a = w[(i + k) % n], b = w[(i + k - 1 + n) % n]; return s + (a * r[i] - Math.abs(a - (i ? b : 0)) * mal) / R.length; }, 0)); };
+export function sinav(R, W, mal = SC.MAL) {
+  const n = R[0].length, ort = W.map(w => w.reduce((a, b) => a + b, 0) / n), S = W.map((w, c) => w.map(() => ort[c])), sabit = Array.from({ length: n }, (_, i) => R.reduce((s, r, c) => s + S[c][i] * r[i], 0) / R.length), tut = Array.from({ length: n }, (_, i) => R.reduce((s, r) => s + r[i], 0) / R.length), g = kosu(R, W, 0, mal), a = istat(g), b = istat(sabit), h = n >> 1, yari = [[0, h], [h, n]].map(([x, y]) => [istat(g.slice(x, y)), istat(sabit.slice(x, y))]);
+  let dd = 0, sh = 0, m = 0; for (let k = 30; k <= n - 30; k++) { const x = istat(kosu(R, W, k, mal)); m++; if (x.dd <= a.dd) dd++; if (x.sh >= a.sh) sh++; }
   return { n, pay: ort.reduce((s, x) => s + x, 0) / ort.length, kural: a, sabit: b, tut: istat(tut), yari: yari.map(([x, y]) => ({ dd: x.dd, ddS: y.dd, sh: x.sh, shS: y.sh })), pDd: (dd + 1) / (m + 1), pSh: (sh + 1) / (m + 1) };
 }
 export const paylar = (c, ORT) => c.slice(200).map((_, i) => kademe(c.slice(Math.max(0, i + 200 - 300), i + 200), ORT));

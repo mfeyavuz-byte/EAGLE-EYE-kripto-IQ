@@ -13,4 +13,5 @@ Kontrol listesi (ABD + BIST'ten öğrenilenler):
 7. Emoji: iPhone'da renkli için FE0F (⚠️ 🛡️ ⏱️); robot emojisi yasak.
 8. Servis çalışanı: yayında CACHE sürümü artar, navigasyon `no-cache`; aksi hâlde kullanıcı eski sürümü görür.
 9. Tekrar eden başlık/blok yok; boş blok gizlenir; başlıklar Her Kelime Büyük.
+10. Sayı girişi: Türkçe binlik nokta. Dolar tutarı `para()` ("6.500" = 6500), coin fiyatı ve adet `sayi()` (1.234 ondalık); elle `parseFloat` yazma.
 Rapor: ne koşuldu + sayılar · bulunan hata (neden + düzeltme + doğrulama) · doğrulanamayan · commit kimliği + kullanıcının tek adımı.

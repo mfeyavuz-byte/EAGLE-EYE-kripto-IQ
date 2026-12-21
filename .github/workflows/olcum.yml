@@ -10,7 +10,7 @@ on:
     inputs:
       is:
         type: choice
-        options: [haftalik, tur1, tur7, tur8, tur9, nobet]
+        options: [haftalik, tur1, tur7, tur8, tur9, tur10, tur11, arsiv, nobet]
         default: haftalik
       son:
         description: "Son gün (tur1 / tur7)"
@@ -37,7 +37,7 @@ jobs:
     timeout-minutes: 180
     strategy:
       matrix:
-        tf: ${{ fromJSON(inputs.is == 'tur1' && '["1d","4h","1h","15m"]' || inputs.is == 'tur8' && '["1d","4h","1h"]' || inputs.is == 'tur9' && '["1d"]' || '["1d","4h"]') }}
+        tf: ${{ fromJSON(inputs.is == 'tur1' && '["1d","4h","1h","15m"]' || inputs.is == 'tur8' && '["1d","4h","1h"]' || (inputs.is == 'tur9' || inputs.is == 'tur10' || inputs.is == 'tur11' || inputs.is == 'arsiv') && '["1d"]' || '["1d","4h"]') }}
     env:
       SON: ${{ inputs.son }}
       VERI_DIR: ${{ github.workspace }}/../veri

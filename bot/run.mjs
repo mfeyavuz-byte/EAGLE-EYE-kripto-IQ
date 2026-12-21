@@ -1,6 +1,7 @@
 // 7/24 bot: canlı akış → sinyal defteri, karne, kâğıt kasa, haber, bildirim → DURUM_DIR/panel.json (iş akışı "durum" dalına iter).
 // SURE_DK dolunca temiz kapanır, zincir yeni turu başlatır. Aradaki mumlar açılışta REST'ten işlenir (defter.mjs).
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync, renameSync, copyFileSync, readdirSync, unlinkSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { appendFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, renameSync, copyFileSync, readdirSync, unlinkSync, existsSync } from "node:fs";
 import { execFile } from "node:child_process";
 import { join } from "node:path";
 import { Akis, enHizli, evren, hisseMi, iste, mumlar, okxVadeli, tabanOf } from "../docs/core/veri.mjs";
@@ -12,12 +13,12 @@ import { gercekMaliyet, gunKur, surumle } from "../docs/core/sayim.mjs";
 import { ligKur, nobetKur, puanVer, PUAN_SR } from "../docs/core/aday.mjs";
 import { bosK, isleK } from "../docs/core/kirilim-aday.mjs";
 import { sagla } from "../docs/core/saglama.mjs";
-import { bosS, isleS } from "../docs/core/spot-cekirdek.mjs";
-import { arsivSatiri, okxLik } from "./veri-arsivi.mjs";
+import { bosS, isleS, spotMetni } from "../docs/core/spot-cekirdek.mjs";
+import { arsivSatiri, bosSaat, gunlereBol, okxLik } from "./veri-arsivi.mjs";
 import { bosV, isleV, fonla, degerV, vadeliFiyat, vadeliGerek } from "../docs/core/vadeli-defter.mjs";
 import { kiyasEkle, haftaOzet, haftaMetni } from "../docs/core/hafta.mjs";
 import { haberler } from "./haber.mjs";
-import { bildirHazir, gonder, gonderilir, satir, susar } from "./bildir.mjs";
+import { bildirHazir, gece, gonder, gonderilir, satir, susar } from "./bildir.mjs";
 import { vapid, aboneler } from "./push.mjs";
 import { alarmOku, denetle, alarmMetni } from "../docs/core/alarm.mjs";
 import { createHash } from "node:crypto";
@@ -51,9 +52,18 @@ function spotKasa() { if (!hazir) return; const gun = {}, fiy = {}; for (const c
 // Veri arşivi: saatte bir satır (durum dalı → veri/AY.ndjson). Geçmişi sonradan alınamayan veriler
 async function veriArsivi() {
   const H = Math.floor(Date.now() / 36e5) * 36e5; if (P.arsV === H || Date.now() - H < 9e4) return; const oi = {}; for (const x of (await js("https://www.okx.com/api/v5/public/open-interest?instType=SWAP")).data || []) { const m = /^([A-Z0-9]+)-USDT-SWAP$/.exec(x.instId); if (m) oi[m[1]] = +x.oiUsd; }
-  const L = E.map(x => x.coin), lik = await okxLik(L.filter(c => oi[c] > 0 && fund[c] != null), H - 36e5, H, js), s = arsivSatiri({ t: H, coinler: L, px: c => F.get(c), sp: c => sp.get(c + "USDT"), der: P.der, fund, oi, lik, fng });
+  const L = E.map(x => x.coin), lik = await okxLik(L.filter(c => oi[c] > 0 && fund[c] != null), H - 36e5, H, js), s = arsivSatiri({ t: H, coinler: L, px: c => F.get(c) || A.al(c + "USDT", "1h")?.at(-1)?.c, sp: c => sp.get(c + "USDT"), der: P.der, fund, oi, lik, fng });
   mkdirSync(join(DIR, "veri"), { recursive: true }); appendFileSync(join(DIR, "veri", new Date(H).toISOString().slice(0, 7) + ".ndjson"), JSON.stringify(s) + "\n"); P.arsV = H; P.arsN = (P.arsN || 0) + 1;
 }
+// Kalıcı kopya: bitmiş günler ve kapanmış işlem defteri "arsiv" dalına eklenir (tools/arsiv.sh; günde bir). durum dalı tek kayıttır, silinirse kopya kalır.
+async function arsivKopya() {
+  const g = new Date().toISOString().slice(0, 10), V = join(DIR, "veri"); if (!existsSync(V) || P.arsK === g) return; const b = gunlereBol(readdirSync(V).filter(f => f.endsWith(".ndjson")).sort().slice(-2).map(f => readFileSync(join(V, f), "utf8")).join("\n"), Date.now()); P.arsBas ??= b.bas;
+  P.arsB = bosSaat(b, Date.now()); if (P.arsB?.eksik >= 3 && P.arsU !== P.arsB.g && !gece(Date.now())) { P.arsU = P.arsB.g; await gonder(`⚠️ Veri arşivinde boşluk\nDün 24 saatin ${P.arsB.eksik} tanesi kaydedilmedi.`); }
+  if (!process.env.IT) return; const K = mkdtempSync(join(tmpdir(), "ars-")); mkdirSync(join(K, "veri")); for (const [d, L] of Object.entries(b.gunler)) writeFileSync(join(K, "veri", d + ".ndjson"), L.join("\n") + "\n"); const Y = join(DIR, "arsiv"); if (existsSync(Y)) { mkdirSync(join(K, "defter")); for (const f of readdirSync(Y)) copyFileSync(join(Y, f), join(K, "defter", f)); }
+  await new Promise((r, x) => execFile("bash", ["tools/arsiv.sh", K], (e, o, h) => (e ? x(new Error(String(h).slice(-300))) : r()))); if (P.arsB?.eksik >= 3 && P.arsU !== P.arsB.g) return; P.arsK = g;
+}
+// Spot Çekirdek payı değişince haber (gece kapanışta değişir, sabah 08:00'den sonra gider)
+async function spotHaber() { P.spotBil ??= Date.now(); if (gece(Date.now())) return; const L = (P.spot?.olay || []).filter(o => o.t > P.spotBil && o.once != null); if (!L.length) return; P.spotBil = Date.now(); await gonder(spotMetni(L), { url: "#/port/pKasa" }); }
 // açık pozisyon (OKX, yalnız okuma): son değer 30 günün tepesinin %2 yakınında mı · dolar endeksi (Yahoo) · piyasa değeri (CoinGecko)
 async function acikPoz() { if (Date.now() - (P.oiT || 0) < 36e5) return; const o = {}, o7 = {}; for (const x of E.slice(0, 50)) { try { const j = await js(`https://www.okx.com/api/v5/rubik/stat/contracts/open-interest-volume?ccy=${x.coin}&period=1D`), v = (j.data || []).slice(0, 30).map(r => +r[1]); if (v.length >= 20) { o[x.coin] = v[0] >= 0.98 * Math.max(...v); if (v[7] > 0) o7[x.coin] = v[0] / v[7] - 1; } } catch {} await new Promise(r => setTimeout(r, 450)); } P.oi = o; P.oi7 = o7; P.oiT = Date.now(); }
 // Emir defteri derinliği (±%2, USDT) · 10 dk'da bir, ilk 80 coin
@@ -158,13 +168,13 @@ const btcIz = []; async function sok() { const p = F.get("BTC"); if (!(p > 0)) r
 
 const yan = async () => { await dene("korku", async () => { fng = +(await js("https://api.alternative.me/fng/?limit=1")).data[0].value; }); await dene("spread", spreadler); await dene("haber", async () => { const h = await haberler(); if (h.length) P.haber = h; }); await dene("funding", funding); await dene("vadeli fiyat", vadeliler); await dene("funding geçmişi", fonGecmis); await dene("çekirdek", cekirdek); await dene("24s", gunluk24); await dene("derinlik", derinlik); await dene("stabil", stabil); await dene("kilit", kilit); await dene("nakit", nakitGetiri); P.lik = likSon(); await dene("açık pozisyon", acikPoz); await dene("dolar", dolar); await dene("piyasa değeri", degerler); };
 likAkis(); await yan(); await A.baslat(); console.log(`${sem.length} coin · ${A.seri.size} seri · ${((Date.now() - t0) / 1000) | 0} sn`); if (A.seri.size < sem.length * 2) { console.error("mum verisi gelmedi"); process.exit(1); }
-guncelle(); hazir = true; for (const x of [D, KV]) { gunKur(x); surumle(x, SURUM); } ligKur(D, SZ); SN = nobetKur(D, SZ, SN); if (SZ && D.yaris?.v !== PUAN_SR) D.yaris = bosYaris(Date.now()); D.ilkM ??= { ...D.son }; await dene("geniş evren", genis); await dene("ilk gün", ilkGun); const sil = ayikla(D, hisseMi); if (sil) console.log("hisse tokenı kaydı ayıklandı:", sil); await dene("çekirdek", cekirdek); await dene("spot kasa", spotKasa); await dene("veri arşivi", veriArsivi); const eskiRej = P.rej?.durum; await bosalt(); if (eskiRej && rej && eskiRej !== rej.durum) await gonder(`Rejim değişti: ${eskiRej} → ${rej.durum}\n${rej.not}`);
+guncelle(); hazir = true; for (const x of [D, KV]) { gunKur(x); surumle(x, SURUM); } ligKur(D, SZ); SN = nobetKur(D, SZ, SN); if (SZ && D.yaris?.v !== PUAN_SR) D.yaris = bosYaris(Date.now()); D.ilkM ??= { ...D.son }; await dene("geniş evren", genis); await dene("ilk gün", ilkGun); const sil = ayikla(D, hisseMi); if (sil) console.log("hisse tokenı kaydı ayıklandı:", sil); await dene("çekirdek", cekirdek); await dene("spot kasa", spotKasa); await dene("veri arşivi", veriArsivi); await dene("arşiv kopyası", arsivKopya); await dene("spot haber", spotHaber); const eskiRej = P.rej?.durum; await bosalt(); if (eskiRej && rej && eskiRej !== rej.durum) await gonder(`Rejim değişti: ${eskiRej} → ${rej.durum}\n${rej.not}`);
 yaz(); await it(); let sonIt = Date.now(), sonYan = Date.now();
 // main değişince turu temiz bitir → zincir yeni kodla başlar
 const yeniKod = () => new Promise(r => process.env.GITHUB_SHA ? execFile("git", ["ls-remote", "origin", "refs/heads/main"], { timeout: 20000 }, (e, o) => r(!e && !!o && !o.startsWith(process.env.GITHUB_SHA))) : r(false));
 while (Date.now() - t0 < SURE) {
   await new Promise(r => setTimeout(r, 2000)); await dene("geniş evren", genis); await bosalt(); await alarmlar(); await sok(); await dene("komut", komutlar);
-  if (Date.now() - sonYan > 6e5) { sonYan = Date.now(); await yan(); const e = rej?.durum; guncelle(); if (e && e !== rej?.durum) await gonder(`Rejim değişti: ${e} → ${rej.durum}\n${rej.not}`); await ozet(); await haftalik(); await dene("sağlama", saglama); await dene("spot kasa", spotKasa); await dene("veri arşivi", veriArsivi); }
+  if (Date.now() - sonYan > 6e5) { sonYan = Date.now(); await yan(); const e = rej?.durum; guncelle(); if (e && e !== rej?.durum) await gonder(`Rejim değişti: ${e} → ${rej.durum}\n${rej.not}`); await ozet(); await haftalik(); await dene("sağlama", saglama); await dene("spot kasa", spotKasa); await dene("veri arşivi", veriArsivi); await dene("arşiv kopyası", arsivKopya); await dene("spot haber", spotHaber); }
   if (Date.now() - sonIt > 3e5) { sonIt = Date.now(); arsivle(); yedekle(); await muhurIt(); yaz(); await it(); if (await yeniKod()) { console.log("yeni kod var"); break; } }
 }
 await bosalt(); await muhurIt(); yaz(); await it(); console.log(`bitti · ${cikti} yeni sinyal · ${hata} hata · akış ${akis}`); A.dur(); process.exit(0);

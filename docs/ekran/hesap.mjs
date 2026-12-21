@@ -35,11 +35,11 @@ export const bugunAday = (D, t) => (D?.ligV ? D.acik.filter(a => a.sec && (a.tf 
 export function tradeUyari({ px, s, atr, gun, kisa4 }) { const o = []; if (px > 0 && s > 0 && px > s && atr > 0 && px - s < atr) o.push("Stop çok yakın"); if (kisa4) o.push("4 saatlik trend aşağı döndü"); if (gun === -1) o.push("Günlük trend aşağı"); return o; }
 // Cihaz yedeği: yalnız pozisyon, günlük, favori, karşılaştırma ve hesap ayarı (API anahtarı ve bildirim aboneliği ASLA yazılmaz)
 const COIN = /^[A-Z0-9]{1,15}$/, SAY = v => (v == null || v === "" ? null : Number.isFinite(+v) ? +v : null);
-export const yedekYap = V => JSON.stringify({ uyg: "kriptoIQ", v: 1, t: Date.now(), trade: V.trade, gunluk: V.gunluk, fav: V.fav, kiyas: V.kiyas, hesap: V.hesap });
+export const yedekYap = V => JSON.stringify({ uyg: "kriptoIQ", v: 1, t: Date.now(), trade: V.trade, gunluk: V.gunluk, fav: V.fav, kiyas: V.kiyas, hesap: V.hesap, spot: V.spot });
 export function yedekOku(metin) {
   let j; try { j = JSON.parse(metin); } catch { return null; } if (j?.uyg !== "kriptoIQ" || j.v !== 1 || !Array.isArray(j.trade) || !Array.isArray(j.gunluk)) return null;
   const temiz = L => L.filter(x => x && COIN.test(x.c)).map(x => Object.fromEntries(Object.entries(x).filter(([k]) => /^[a-z0-9]{1,4}$/i.test(k)).map(([k, v]) => [k, k === "c" ? v : k === "n" ? String(v ?? "").slice(0, 140) : SAY(v)]))), kod = L => (Array.isArray(L) ? L.filter(c => COIN.test(c)) : []);
-  return { t: SAY(j.t), trade: temiz(j.trade).filter(x => x.g > 0 && x.a > 0), gunluk: temiz(j.gunluk).filter(x => x.g > 0 && x.x > 0), fav: kod(j.fav), kiyas: kod(j.kiyas), hesap: Object.fromEntries(["k", "r", "g", "s"].map(k => [k, String(SAY(String(j.hesap?.[k] ?? "").replace(",", ".")) ?? "")])) };
+  return { t: SAY(j.t), trade: temiz(j.trade).filter(x => x.g > 0 && x.a > 0), gunluk: temiz(j.gunluk).filter(x => x.g > 0 && x.x > 0), fav: kod(j.fav), kiyas: kod(j.kiyas), hesap: Object.fromEntries(["k", "r", "g", "s"].map(k => [k, String(SAY(String(j.hesap?.[k] ?? "").replace(",", ".")) ?? "")])), spot: j.spot && typeof j.spot === "object" ? Object.fromEntries(["BTC", "ETH", "nakit"].map(k => [k, String(j.spot[k] ?? "").replace(/[^0-9.,]/g, "").slice(0, 20)])) : null };
 }
 // Portföy riski (saf). poz: [{ c, a: adet, px, s: stop }] · gun: coin → kapanmış günlük kapanışlar. Beta ve korelasyon son 60 günden.
 const getiri = c => c.slice(1).map((x, i) => x / c[i] - 1), kov = (x, y) => { const n = x.length, a = x.reduce((s, v) => s + v, 0) / n, b = y.reduce((s, v) => s + v, 0) / n; return x.reduce((s, v, i) => s + (v - a) * (y[i] - b), 0) / n; };
@@ -72,6 +72,7 @@ export function takvim(P, t = Date.now()) {
   if (D?.ligV && D.yaris) { for (const [tf, ad] of [["1d", "Aday Ligi, günlük"], ["4h", "Aday Ligi, 4 saat"]]) ekle(ad, D.yaris.bas, [[gunSay(D.lig?.[tf + "|1"]), 60, false, "gün"]]); ekle("Puan Yarışı", D.yaris.bas, [[g(D.yaris.bas), 60, true, "gün"], [D.yaris.elenen, 20, 0, "elenen"]]); }
   if (P?.kirAday) ekle("Günlük Kırılım Adayı", P.kirAday.bas, [[gunSay(P.kirAday.kar), 40, false, "gün"], [P.kirAday.kar.n, 100, 0, "işlem"]]);
   for (const [k, ad] of [["spot", "Spot Çekirdek Kasa"], ["cekirdek", "Çekirdek Kasa"]]) if (P?.[k]?.bas) { const h = hafta(P[k].bas); ekle(ad, P[k].bas, [[h, 26, false, "hafta"]]); const x = o.at(-1); x.tarih = (Math.ceil((P[k].bas + 3 * GUN) / (7 * GUN)) + 26) * 7 * GUN - 3 * GUN; }
+  if (P?.arsBas) ekle("Arşiv Soruları", P.arsBas, [[P.arsN / 24, 60, true, "gün"]]);
   return o.sort((a, b) => a.tarih - b.tarih);
 }
 // İşlem öncesi kontrol (saf): yeni pozisyon için uyarılar. Engellemez. x: { c, a, g, s, h } · k: { kasa, riskY, px, atr, gun: günlük Supertrend yönü, uzak: { tf, pyz } | null, benzer: [coin] }
@@ -88,3 +89,6 @@ export function onKontrol(x, k) {
   return { liste: o, adet };
 }
 export const birlikte = (a, b, N = 60) => { if (!(a?.length > N) || !(b?.length > N)) return null; const x = getiri(a.slice(-N - 1)), y = getiri(b.slice(-N - 1)); return kov(x, y) / Math.sqrt(kov(x, x) * kov(y, y)); };
+export const sayi = v => { v = String(v ?? "").trim(); return v === "" ? NaN : +(v.includes(",") ? v.replace(/\./g, "").replace(",", ".") : v); };
+// Dolar tutarı: "6.500" altı bin beş yüzdür (coin fiyatında ise 1.234 ondalıktır, orada sayi kullanılır)
+export const para = v => { v = String(v ?? "").replace(/\s/g, ""); return /^\d{1,3}(\.\d{3})+$/.test(v) ? +v.replace(/\./g, "") : sayi(v); };

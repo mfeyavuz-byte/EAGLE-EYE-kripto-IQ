@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync, readdirSync } from "node:fs"; import { join } from "node:path"; import { bh, karar1, JS } from "./ortak.mjs"; import { karar7 } from "./tur7.mjs"; import { karar8 } from "./tur8.mjs"; import { nobetDurum } from "../docs/core/aday.mjs";
 const [is, dir] = process.argv.slice(2), f = new URL("../docs/veri/olcum.json", import.meta.url), O = JSON.parse(readFileSync(f, "utf8")), P = readdirSync(dir).map(tf => [tf, JSON.parse(readFileSync(join(dir, tf, "olcum.json"), "utf8"))]);
 if (is === "tur1") { const s = ["1d", "4h", "1h", "15m"].flatMap(tf => { const p = P.find(x => x[0] === tf); if (!p) throw new Error("parça eksik: " + tf); return p[1].sonuc.filter(x => x.tf === tf); }); writeFileSync(f, JS({ ...O, tarih: P[0][1].tarih, evren: P[0][1].evren, sonuc: karar1(s) })); console.log("deneme", s.length, "geçen", s.filter(x => x.gecer).length); }
-else if (is === "tur9") { writeFileSync(f, JS({ ...O, tur9: P[0][1].tur9 })); console.log("9. tur yazıldı"); }
+else if (["tur9", "tur10", "tur11", "arsiv"].includes(is)) { writeFileSync(f, JS({ ...O, [is]: P[0][1][is] })); console.log(is, "yazıldı"); }
 // Süzgeç Nöbeti: canlıda aday öne geçtiyse önce o asıl model olur, sonra yeni aday yazılır (olcum.json'a dokunmaz)
 else if (is === "nobet") { const V = n => new URL("../docs/veri/" + n, import.meta.url), Q = P.map(p => p[1].tur8), D = process.env.DURUM ? JSON.parse(readFileSync(process.env.DURUM, "utf8")).defter : null; let eski = null; try { eski = JSON.parse(readFileSync(V("suzgec-aday.json"), "utf8")); } catch {}
   if (eski && D && nobetDurum(D).karar === "aday" && D.nobet?.v?.startsWith(eski.tarih + "/")) { writeFileSync(V("suzgec.json"), JSON.stringify({ ...eski, gecen: [] })); console.log("nöbet değişti:", eski.tarih); }

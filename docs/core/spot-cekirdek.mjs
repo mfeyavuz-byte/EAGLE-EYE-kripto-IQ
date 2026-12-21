@@ -18,3 +18,12 @@ export function isleS(D, { t, fiy, gun }) {
   if (!D.egri.length || t - D.egri.at(-1)[0] >= 36e5) { D.egri.push([t, +degerS(D, p).toFixed(2), +tutS(D, p).toFixed(2)]); if (D.egri.length > 2000) D.egri = D.egri.filter((_, i) => i % 2 === 0); }
   return true;
 }
+const yuz = k => "%" + String(k * SC.PAY * 100).replace(".", ",");
+// Haber metni: aynı coinin art arda değişiklikleri tek satır (ilk → son); başa dönen yazılmaz ama metin boş kalmaz
+export function spotMetni(L) { const o = [...L].sort((a, b) => a.t - b.t), M = new Map(); for (const x of o) M.set(x.coin, { once: M.get(x.coin)?.once ?? x.once, k: x.k }); const s = [...M].filter(([, x]) => x.once !== x.k); return "ℹ️ Spot Çekirdek payı değişti\n" + (s.length ? s : [...M]).map(([c, x]) => `${c} ${yuz(x.once)} → ${yuz(x.k)}`).join(" · "); }
+// Eldeki { BTC, ETH, nakit } ile kuralın payı arasındaki fark. Küçük fark (portföyün %1'i ya da 10 $) "yerinde" sayılır. Satışlar önce.
+export function hedefFark(el, kad, fiy) {
+  const n = v => (Number.isFinite(v) && v > 0 ? v : 0), top = n(el.nakit) + SC.COIN.reduce((s, c) => s + n(el[c]) * fiy[c], 0); if (!(top > 0) || !SC.COIN.every(c => fiy[c] > 0 && Number.isFinite(kad?.[c]))) return null;
+  const L = SC.COIN.map(c => { const deger = n(el[c]) * fiy[c], hedef = SC.PAY * kad[c], fark = hedef * top - deger; return { c, pay: deger / top, hedef, fark, adet: fark / fiy[c], yerinde: Math.abs(fark) < Math.max(10, top * 0.01) }; }).sort((a, b) => a.fark - b.fark), H = L.filter(x => !x.yerinde), mal = H.reduce((s, x) => s + Math.abs(x.fark), 0) * SC.MAL;
+  return { top, L, mal, nakit: { pay: n(el.nakit) / top, hedef: 1 - SC.COIN.reduce((s, c) => s + SC.PAY * kad[c], 0) } };
+}

@@ -3,6 +3,8 @@
 
 | Tarih | İstek / karar | Durum |
 |---|---|---|
+| 2026-12-22 | Görülmemiş Veri Sınavı, Hedefe Göre Fark, kalıcı arşiv kopyası, Düşüş Freni, Arşiv Soruları | ✅ iki ölçüm de geçmedi |
+| 2026-12-22 | Kısa sinyalleri (15 dk, 1 sa) geri plana alma önerisi | ❌ kullanıcı istemedi, kısa sinyaller aynen kalır |
 | 2026-12-21 | 7 öneri: Veri Arşivi, Risk Sınavı, Spot Çekirdek Kasa, İşlem Öncesi Kontrol, Beklenti Bandı, Süzgeç Nöbeti, Karar Günleri | ✅ Risk Sınavı: Sharpe geçti, düşüş geçmedi |
 | 2026-12-21 | 7 öneri: puanı ölçümle eşitle, Portföy Riski, BTC ve ETH Planı, Günlük Sağlama, Günlük Kırılım Adayı, Senin Karnen, sade ana sayfa | ✅ |
 | 2026-12-21 | Sinyalleri mükemmelleştir (7 öneri: röntgen, akış, süzgeç, günün en iyisi, teyit, çıkış, Aday Ligi) | ✅ ölçüldü, geçen yok; Aday Ligi canlıda |

@@ -47,6 +47,9 @@ Hedef: 7/24 canlı Binance verisiyle çalışan, ölçülmüş kurallarla anlık
 | 2m 9. tur: Risk Sınavı | ✅ Sharpe 3/3 geçti, düşüş 0/3 (`research/SONUC-TUR9.md`) → Spot Çekirdek Kasa ℹ️, 26 haftalık canlı sınav |
 | 2n Süzgeç Nöbeti | ✅ üç ayda bir GitHub'da yeni aday model (`research/ON-KAYIT-NOBET.md`), ilk otomatik nöbet 5 Ocak 2027 |
 | 2o Veri Arşivi | ✅ saatlik spread, derinlik, funding, açık pozisyon, tasfiye (`durum` dalı → `veri/AY.ndjson`) |
+| 2p 10. tur: Görülmemiş Veri | ✅ 0/2; kural 2012–2017 BTC'de tutmadı (`research/SONUC-TUR10.md`) |
+| 2r 11. tur: Düşüş Freni | ✅ şart geçmedi, fren eklenmedi (`research/SONUC-TUR11.md`) |
+| 2s Arşiv Soruları | ⏳ üç soru sabit (`research/ON-KAYIT-ARSIV.md`); 60 gün dolunca `olcum.yml -f is=arsiv`. Kalıcı kopya: `arsiv` dalı |
 | 3 Canlı Site | ✅ https://mfeyavuz-byte.github.io/EAGLE-EYE-kripto-IQ/ |
 | 4 7/24 Bot | ✅ `.github/workflows/bot.yml` zinciri, durum `durum` dalında |
 | 5 Bildirim | ✅ site bildirimi + Telegram + ntfy; sırları (TG_TOKEN, TG_CHAT ya da NTFY_TOPIC) kullanıcı ekler |

@@ -1,6 +1,6 @@
 name: Ölçüm
 # Bütün ölçümler burada koşar, Mac'te KOŞMAZ (kullanıcı kararı 2026-12-21).
-# haftalik: günlük + 4 saatlik yeniden ölçüm (pazar) · tur1: 1. tur dört zaman dilimi yan yana · tur7: kısa sinyal, spot çıkışı
+# haftalik: günlük + 4 saatlik yeniden ölçüm (pazar) · tur1: 1. tur dört zaman dilimi yan yana · tur7: kısa sinyal, spot çıkışı · tur8: sinyal seçimi (süzgeç modeli docs/veri/suzgec.json)
 # Başlat: gh workflow run olcum.yml -f is=tur7. Sonuç docs/veri/olcum.json'a yazılır; canlıya alma kararı otomatik DEĞİL (KANIT elle, kullanıcı onayıyla).
 on:
   schedule:
@@ -9,7 +9,7 @@ on:
     inputs:
       is:
         type: choice
-        options: [haftalik, tur1, tur7]
+        options: [haftalik, tur1, tur7, tur8]
         default: haftalik
       son:
         description: "Son gün (tur1 / tur7)"
@@ -31,12 +31,12 @@ jobs:
       - run: SON=$(date -u +%F) node research/olc.mjs 1d 4h
       - run: bash tools/olcum-kaydet.sh "📒 Haftalık ölçüm güncellendi"
   parca:
-    if: inputs.is == 'tur1' || inputs.is == 'tur7'
+    if: inputs.is == 'tur1' || inputs.is == 'tur7' || inputs.is == 'tur8'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
       matrix:
-        tf: ${{ fromJSON(inputs.is == 'tur1' && '["1d","4h","1h","15m"]' || '["1d","4h"]') }}
+        tf: ${{ fromJSON(inputs.is == 'tur1' && '["1d","4h","1h","15m"]' || inputs.is == 'tur8' && '["1d","4h","1h"]' || '["1d","4h"]') }}
     env:
       SON: ${{ inputs.son }}
       VERI_DIR: ${{ github.workspace }}/../veri
@@ -47,7 +47,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: "22" }
       - run: git clone -q --depth 1 https://github.com/mfeyavuz-byte/EAGLE-EYE-US-IQ.git ../abd-bot
-      - run: if [ "$IS" = tur1 ]; then node research/olc.mjs "$TF"; else node research/tur7.mjs "$TF"; fi
+      - run: if [ "$IS" = tur1 ]; then node research/olc.mjs "$TF"; else node --max-old-space-size=12000 "research/$IS.mjs" "$TF"; fi
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.tf }}

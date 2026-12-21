@@ -5,7 +5,7 @@ Kripto (Binance spot) canlı sinyal + karar motoru. Tek sayfa PWA: `docs/` (GitH
 Kardeşler: `~/Desktop/abd-bot` (EAGLE EYE: US IQ — ABD hisse + opsiyon) · `~/Desktop/bist-bot` (bistIQ). Kurallar, skill'ler ve öğrenilen hatalar üçünde ortak mantıkla yürür.
 
 # Değişmez talimatlar
-- Kaldıraçsız SPOT; açığa satış, vadeli/kaldıraçlı pozisyon, opsiyon SATIŞI önerilmez (ABD/BIST ile aynı ilke). "SAT" = eldekini kapat/uzak dur.
+- Gerçek hesap: yalnız kaldıraçsız SPOT; gerçek vadeli emir/API yok. Kâğıt kasada kaldıraç ve açığa satış SERBEST (ölçüm için; kullanıcı kararı 2026-12-21). Spot sinyallerde "SAT" = eldekini kapat/uzak dur. Opsiyon SATIŞI yok.
 - Önce ölç, sonra aç: yeni kural = önce etiket + karne (walk-forward), kanıtlanınca canlı; ölçülmeyen kural "ℹ️ bilgi". "Temkinli ol ama kaldırma": rejim/risk uyarı ekler, sinyali silmez. Çekirdek özellik sorulmadan kaldırılmaz.
 - Claude token / API anahtarı / şifre GİRMEZ; sırları kullanıcı ekler. Depoya sır, kişisel e-posta YAZILMAZ (yalnız ornek@ örnekleri).
 - İzin/onay istemeden ÖNCE kısa Türkçe: ne değişecek, neden, onaylamazsan ne olur. Komutları güvenlik istemine takılmayacak sadelikte kur (karmaşık heredoc yerine betik dosyası).

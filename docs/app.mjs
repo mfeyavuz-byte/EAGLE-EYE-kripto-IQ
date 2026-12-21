@@ -2,6 +2,7 @@
 import { Akis, enHizli, evren, mumlar, spread, tabanOf, evrenMi, iste, KAYNAK } from "./core/veri.mjs";
 import { aiSor, coinAlt, coinGrafik, coinIsk, derinYaz } from "./ekran/coin.mjs";
 import { fav, home, scan, sinyal } from "./ekran/ana.mjs";
+import { pVadeli } from "./ekran/vadeli.mjs";
 import { csvIndir, hesapYaz, pHesap, pKasa, pTrade, sayi, tarihS } from "./ekran/portfoy.mjs";
 import { SEKTOR, haber, lik1s, mFun, mGenel, mHar, mKiyas, mLik, mSek } from "./ekran/piyasa.mjs";
 import { karne } from "./ekran/karne.mjs";
@@ -76,7 +77,7 @@ function alarmDenetle() { const L = alarmOku(oku("alarm", "")); if (!L.length) r
   for (const a of L) if (a.tf && !S.GS.get(a.c + a.tf) && Date.now() - (alarmYuk.get(a.c + a.tf) || 0) > 3e5) { alarmYuk.set(a.c + a.tf, Date.now()); mumlar(a.c + "USDT", a.tf, 500).then(m => m.length && S.GS.set(a.c + a.tf, { G: hesapla(m), t: Date.now() })).catch(() => {}); }
   const cal = denetle(L, ALD, a => ({ px: S.F.get(a.c + "USDT")?.c, G: a.tf ? S.GS.get(a.c + a.tf)?.G : null })); yaz("alarmD", ALD);
   for (const a of cal) { const m = alarmMetni(a, S.F.get(a.c + "USDT")?.c); S.not.unshift({ c: a.c, m, t: Date.now(), y: 1 }); S.not.length = Math.min(S.not.length, 60); yaz("not", S.not); rozet(); if (globalThis.Notification?.permission === "granted") navigator.serviceWorker?.ready.then(r => r.showNotification("EAGLE EYE: kriptoIQ", { body: m, icon: "icon-192.png", tag: "alarm-" + a.k, data: "#/c/" + a.c })); } }
-const EKRAN = { home, scan, fav, pKasa, pTrade, pHesap, mGenel, mHar, mFun, mSek, mLik, mKiyas, mHaber: () => haber() }, TEK = { sinyal, karne, ayar };
+const EKRAN = { home, scan, fav, pKasa, pVadeli, pTrade, pHesap, mGenel, mHar, mFun, mSek, mLik, mKiyas, mHaber: () => haber() }, TEK = { sinyal, karne, ayar };
 const rota = () => location.hash.replace(/^#\/?/, "").split("/");
 function aktif() { const [a, b] = rota(); if (a === "c" && /^[A-Z0-9]{1,15}$/.test(b || "")) return ["coin", b]; return [["ana", "sinyal", "port", "piyasa", "karne", "ayar"].includes(a) ? a : "ana", b]; }
 export function ciz(yeni = false) {

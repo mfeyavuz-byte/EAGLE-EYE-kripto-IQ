@@ -7,6 +7,7 @@ import { Akis, enHizli, evren, iste, tabanOf } from "../docs/core/veri.mjs";
 import { KURULUMLAR, rejim, rsPuan, rsSirala, hesapla } from "../docs/core/motor.mjs";
 import { ETIKET, etiketle } from "../docs/core/etiket.mjs";
 import { bos, isle, kasaDeger, KASA } from "../docs/core/defter.mjs";
+import { bosV, isleV, fonla, degerV } from "../docs/core/vadeli-defter.mjs";
 import { haberler } from "./haber.mjs";
 import { gonder, gonderilir, satir } from "./bildir.mjs";
 import { vapid, aboneler } from "./push.mjs";
@@ -20,7 +21,7 @@ const AL = alarmOku(process.env.ALARMLAR).map(a => ({ ...a, k: createHash("sha1"
 
 const DIR = process.env.DURUM_DIR || "durum", SURE = +(process.env.SURE_DK || 330) * 6e4, BILGI = process.env.BILDIRIM_BILGI === "1", t0 = Date.now(), dosya = join(DIR, "panel.json"); mkdirSync(DIR, { recursive: true });
 let P; try { P = JSON.parse(readFileSync(dosya, "utf8")); } catch (e) { if (e.code !== "ENOENT") { console.error("durum dosyası okunamadı, üzerine yazılmaz:", e.message); process.exit(1); } P = { defter: bos(Date.now()), haber: [], bil: {} }; }
-const D = P.defter, F = new Map(), fund = {}, sp = new Map(); let fng = null, rs = {}, rej = null, hata = 0, akis = "";
+const D = P.defter, KV = (P.vadeli ??= bosV(Date.now())), F = new Map(), fund = {}, sp = new Map(); let fng = null, rs = {}, rej = null, hata = 0, akis = "";
 const js = async u => { const r = await fetch(u, { signal: AbortSignal.timeout(12000) }); if (!r.ok) throw new Error(r.status); return r.json(); };
 async function funding() {   // Binance vadeli ABD'den kapalı → OKX yedeği (yalnız okuma)
   try { for (const x of await js("https://fapi.binance.com/fapi/v1/premiumIndex")) fund[x.symbol.replace(/USDT$/, "").replace(/^1000+(?=[A-Z])/, "")] = +x.lastFundingRate; return; } catch {}
@@ -58,16 +59,18 @@ const sira = new Map(); let hazir = false, cikti = 0;
 function guncelle() { const b = A.al("BTCUSDT", "1d")?.filter(m => m.kapali); if (b) { rej = rejim(b.map(m => m.c)); if (Date.now() - (P.hmm?.t || 0) > 36e5) { const h = hmmBtc(b.map(m => m.c)); if (h) P.hmm = { ...h, t: Date.now() }; } } const p = {}; for (const { s, coin } of E) { const d = A.al(s, "1d"); if (d?.length > 70) p[coin] = rsPuan(d.map(m => m.c)); } rs = rsSirala(p); }
 const yok = Object.keys(ETIKET), likit = new Set(E.map(x => x.coin));
 async function bosalt() {
-  if (!hazir) return; const ac = [];
+  if (!hazir) return; const ac = []; fonla(KV, fund, Date.now());   // KV: kaldıraçlı kâğıt kasa (ayrı defter, bildirim yok)
   for (const [k, [s, tf]] of sira) { sira.delete(k); const c = tabanOf(s), d = A.al(s, tf); if (!d) continue; const gun = A.al(s, "1d") || [], btc = A.al("BTCUSDT", "1d") || [], son = D.kapali.find(x => x.coin === c && x.neden === "stop");
     // ay. mum işlenirken bugünkü rejim/funding yalnız son mum için doğrudur; geride kalan mumlar etiketsiz sayılır
     const r = isle(D, c, tf, d, (G, i, a) => { a.rj = rej?.durum; if (Date.now() - a.t0 > 9e5) return { var: [], yok: [] }; const e = etiketle(G, i, { ...a, t: a.t }, { gun, btc, rs: rs[c], fng, funding: fund[c], spread: sp.get(s), sonStop: son && { t: son.t1, giris: son.giris }, haber: P.haber, hmm: P.hmm?.durum, derinlik: P.der?.[c], oi7: P.oi7?.[c], likUzun: likSon()[c]?.uzun, stabil30: P.stabil?.d30, kilit: P.kilit?.[c], dxy: P.dxy?.yukari, oiZirve: P.oi?.[c], mcap: P.mcap?.[c] }); return { var: e, yok: yok.filter(x => !e.includes(x)) }; });
+    try { isleV(KV, c, tf, d, kor); } catch (e) { hata++; console.log("vadeli:", s, tf, e.message); }
     ac.push(...r.ac.filter(a => likit.has(a.coin) && Date.now() - a.t0 < 9e5)); cikti += r.ac.length; }
   for (const a of ac) muhurle(P, a);
   for (const a of ac) if (gonderilir(a, P.bil, Date.now(), BILGI)) { P.bil[a.coin] = Date.now(); await gonder(satir(a, KURULUMLAR[a.kurulum].ad), { url: "#/c/" + a.coin }); }
 }
 function yaz() {
   const t = Date.now(), K = D.kasa, v = kasaDeger(D, c => F.get(c)); if (!K.egri.length || t - K.egri.at(-1)[0] >= 36e5) { K.egri.push([t, +v.toFixed(2)]); if (K.egri.length > 2000) K.egri = K.egri.filter((_, i) => i % 2 === 0); }
+  const Q = KV.kasa, w = degerV(KV, c => F.get(c)); if (!Q.egri.length || t - Q.egri.at(-1)[0] >= 36e5) { Q.egri.push([t, +w.toFixed(2)]); if (Q.egri.length > 2000) Q.egri = Q.egri.filter((_, i) => i % 2 === 0); }
   Object.assign(P, { t, rej, fng, saglik: { akis, hata, seri: A.seri.size, acik: D.acik.length, bas: t0 }, push: { pub: vapid()?.pub || null, abone: aboneler().length, alarm: AL.length } }); writeFileSync(dosya + ".yeni", JSON.stringify(P)); renameSync(dosya + ".yeni", dosya);
 }
 // mühür satırlarını "muhur" dalına ekle (yalnız Actions'ta MUHUR betiği varsa); başarısızsa satırlar bekler

@@ -4,7 +4,7 @@ description: kriptoIQ commit öncesi inceleme ve "fix bugs / genel tarama / son 
 ---
 Tek komut: `node tools/check.mjs` (JSON, sır, e-posta, robot emojisi, simge kilidi, skill biçimi, kanca sözdizimi).
 Kontrol listesi (ABD + BIST'ten öğrenilenler):
-1. Spot ALIM ilkesi: kaldıraç / açığa satış / opsiyon satışı önerisi yok.
+1. Gerçek hesap ilkesi: yalnız spot ALIM; gerçek vadeli emir/API ve opsiyon satışı yok. Kaldıraç + açığa satış yalnız kâğıt kasada (`docs/core/vadeli*.mjs`).
 2. Ölçülmemiş kural canlı değil ("ℹ️ bilgi"); rejim uyarısı sinyali silmez.
 3. Sır/e-posta depoda yok; anahtar yalnız kullanıcının cihazında (localStorage).
 4. Açılış çizimi: betikte AŞAĞIDA tanımlı sabite ilk çizimde erişme (TDZ, `catch {}` sessiz yutar) → açılış satırları en sonda.

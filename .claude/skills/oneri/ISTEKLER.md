@@ -2,7 +2,7 @@
 ## Kullanıcı profili
 - Çok başarılı trader; tüm grafik ve indikatörleri anlar. En sade, şık, hatasız işi ister. Kısa Türkçe, token tasarruflu. Push'u kendisi yapar.
 ## Değişmez talimatlar
-- Kaldıraçsız spot, açığa satış/opsiyon satışı yok · önce ölç sonra aç · temkinli ol ama kaldırma · sır/e-posta depoda yok · izin istemeden önce neden açıklanır · robot emojisi yasak (🦾) · kartal simgesi kilitli · başlıklar Her Kelime Büyük.
+- Gerçek hesap kaldıraçsız spot (kaldıraç + açığa satış yalnız kâğıt kasada), opsiyon satışı yok · önce ölç sonra aç · temkinli ol ama kaldırma · sır/e-posta depoda yok · izin istemeden önce neden açıklanır · robot emojisi yasak (🦾) · kartal simgesi kilitli · başlıklar Her Kelime Büyük.
 ## Kararlar
 - 2026-12-06: kriptoIQ abd-bot'tan (panel/kripto, commit 14fa427) bu depoya taşındı; abd-bot'tan silindi. Kaynak bist-bot standalone-crypto.
 ## İstek geçmişi (durum)

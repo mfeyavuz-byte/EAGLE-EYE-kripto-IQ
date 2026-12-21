@@ -23,3 +23,18 @@ export function kiyasHesap(seriler, n) {
 
 // CSV (Excel TR): ; ayraç, virgüllü ondalık, metin tırnakta, başta BOM
 export function csvMetni(baslik, satirlar) { const h = v => v == null ? "" : typeof v === "number" ? String(+v.toFixed(6)).replace(".", ",") : `"${String(v).replace(/"/g, '""')}"`; return "\ufeff" + [baslik, ...satirlar].map(r => r.map(h).join(";")).join("\r\n"); }
+// Günün kararı: rejim + BTC/ETH trendi (1, 0, −1) → tek cümle. Bilgi; al/sat emri değil.
+export function gununKarari({ rejim, btc, eth, fng }) {
+  if (btc == null || eth == null || !rejim) return null; const y = v => (v > 0 ? "yukarı" : v < 0 ? "aşağı" : "karışık"), kotu = btc < 0 && eth < 0, iyi = btc > 0 && eth > 0 && rejim === "RİSK AÇIK";
+  return { ton: kotu ? "dn" : iyi ? "up" : "", baslik: kotu ? "Yeni alım için ortam zayıf" : iyi ? "Ortam alım yönünde" : "Ortam kararsız", neden: `${btc === eth ? `BTC ve ETH trendi ${y(btc)}` : `BTC trendi ${y(btc)}, ETH trendi ${y(eth)}`} · rejim ${rejim.toLocaleLowerCase("tr-TR")}${fng != null ? ` · korku-açgözlülük ${fng}` : ""}` };
+}
+// Eldeki pozisyon uyarıları (bilgi). gun: günlük Supertrend yönü · kisa4: son 6 kapanmış 4 saatlik mumda "Aşağı Trend Dönüşü" var mı · atr: 4 saatlik ATR
+export function tradeUyari({ px, s, atr, gun, kisa4 }) { const o = []; if (px > 0 && s > 0 && px > s && atr > 0 && px - s < atr) o.push("Stop çok yakın"); if (kisa4) o.push("4 saatlik trend aşağı döndü"); if (gun === -1) o.push("Günlük trend aşağı"); return o; }
+// Cihaz yedeği: yalnız pozisyon, günlük, favori, karşılaştırma ve hesap ayarı (API anahtarı ve bildirim aboneliği ASLA yazılmaz)
+const COIN = /^[A-Z0-9]{1,15}$/, SAY = v => (v == null || v === "" ? null : Number.isFinite(+v) ? +v : null);
+export const yedekYap = V => JSON.stringify({ uyg: "kriptoIQ", v: 1, t: Date.now(), trade: V.trade, gunluk: V.gunluk, fav: V.fav, kiyas: V.kiyas, hesap: V.hesap });
+export function yedekOku(metin) {
+  let j; try { j = JSON.parse(metin); } catch { return null; } if (j?.uyg !== "kriptoIQ" || j.v !== 1 || !Array.isArray(j.trade) || !Array.isArray(j.gunluk)) return null;
+  const temiz = L => L.filter(x => x && COIN.test(x.c)).map(x => Object.fromEntries(Object.entries(x).filter(([k]) => /^[a-z0-9]{1,4}$/i.test(k)).map(([k, v]) => [k, k === "c" ? v : k === "n" ? String(v ?? "").slice(0, 140) : SAY(v)]))), kod = L => (Array.isArray(L) ? L.filter(c => COIN.test(c)) : []);
+  return { t: SAY(j.t), trade: temiz(j.trade).filter(x => x.g > 0 && x.a > 0), gunluk: temiz(j.gunluk).filter(x => x.g > 0 && x.x > 0), fav: kod(j.fav), kiyas: kod(j.kiyas), hesap: Object.fromEntries(["k", "r", "g", "s"].map(k => [k, String(SAY(String(j.hesap?.[k] ?? "").replace(",", ".")) ?? "")])) };
+}

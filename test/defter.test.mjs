@@ -17,7 +17,7 @@ test("defter aynı mumu iki kez işlemez; kasa tutarlı", () => {
   const m = seri(700, 5), D = bos(0); for (let e = 300; e <= 700; e++) isle(D, "X", "4h", m.slice(0, e)); const a = JSON.stringify(D); isle(D, "X", "4h", m); assert.equal(JSON.stringify(D), a);
   const n = Object.values(D.karne).reduce((s, x) => s + x.n, 0); assert.equal(n, D.kapali.length); assert.ok(kasaDeger(D, () => m.at(-1).c) > 0); assert.ok(D.kasa.poz.length <= 1);
 });
-test("kelly: kanıt yoksa 0, tavan %5", () => { assert.equal(kelly({ n: 10, kaz: 9, net: 1 }), 0); assert.equal(kelly({ n: 50, kaz: 20, net: -1 }), 0); assert.equal(kelly({ n: 50, kaz: 45, net: 2 }), 0.05); });
+test("kelly: kanıt yoksa 0, tavan %5", () => { assert.equal(kelly({ n: 10, kaz: 9, net: 1 }), 0); assert.equal(kelly({ n: 50, kaz: 20, net: -1 }), 0); assert.equal(kelly({ n: 50, kaz: 45, net: 2 }), 0); const gl = Array.from({ length: 30 }, (_, i) => [i, 1, 0]); assert.equal(kelly({ n: 50, kaz: 45, net: 2, gl }), 0.05); assert.equal(kelly({ n: 50, kaz: 20, net: -1, gl }), 0); });
 test("RS 1–99, etiketler, geri taramada sonuçlanan işlem listelenmez", () => {
   assert.deepEqual(rsSirala({ a: 1, b: 3, c: 2 }), { a: 1, c: 50, b: 99 }); assert.ok(yuvarlakMi(100.1, 0.2) && !yuvarlakMi(113, 1));
   const m = seri(600, 11), G = hesapla(m), s = { t: m[599].t, tf: "4h", atr: G.atr[599], stop: 90, giris: 100 };

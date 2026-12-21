@@ -1,0 +1,5 @@
+// Mumları cihazda saklar (IndexedDB) → açılışta yalnız eksik mumlar iner. Yalnız kapanmış mumlar yazılır. Tarayıcı izin vermezse sessizce devre dışı.
+const db = new Promise(r => { try { const i = indexedDB.open("kiq-mum", 1); i.onupgradeneeded = () => i.result.createObjectStore("m"); i.onsuccess = () => r(i.result); i.onerror = i.onblocked = () => r(null); } catch { r(null); } }), son = new Map();
+const A = ["t", "o", "h", "l", "c", "v", "q", "aq"];
+export async function depoAl(k) { const d = await db; if (!d) return null; return new Promise(r => { try { const i = d.transaction("m").objectStore("m").get(k); i.onsuccess = () => { const L = i.result; if (!Array.isArray(L)) return r(null); son.set(k, L.at(-1)?.[0]); r(L.map(x => ({ ...Object.fromEntries(A.map((a, j) => [a, x[j]])), kapali: true }))); }; i.onerror = () => r(null); } catch { r(null); } }); }
+export async function depoYaz(k, seri) { const m = seri.filter(x => x.kapali), t = m.at(-1)?.t; if (!t || son.get(k) === t) return; const d = await db; if (!d) return; son.set(k, t); try { d.transaction("m", "readwrite").objectStore("m").put(m.slice(-500).map(x => A.map(a => x[a])), k); } catch {} }

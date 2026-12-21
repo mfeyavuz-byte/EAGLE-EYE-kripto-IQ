@@ -1,12 +1,12 @@
 // ana ekranı — app.mjs'den bölündü; ortak durum ve yardımcılar ../app.mjs'den gelir
-import { anaTf, S, TFAD, TFL, bosKart, deg, esc, fiy, fp, isiRenk, kes, kisa, kiv, once, px, rejKart, rk, ry, satir, sinKart, tumSinyal, yz } from "../app.mjs";
+import { anaTf, kararKart, S, TFAD, TFL, bosKart, deg, esc, fiy, fp, isiRenk, kes, kisa, kiv, once, px, rejKart, rk, ry, satir, sinKart, tumSinyal, yz } from "../app.mjs";
 import { haber } from "./piyasa.mjs";
 import { uyumsuz } from "../core/etiket.mjs";
 import { KANIT } from "../core/motor.mjs";
 
 export function home() {
   const L = kes().filter(x => x.kesin && anaTf(x)).slice(0, 4), H = [...S.E].filter(x => deg(x.coin) != null).sort((a, b) => deg(b.coin) - deg(a.coin)), sk = S.bot?.sok;
-  return `${sk && Date.now() - sk.t < 72e5 ? `<div class="card" style="border-color:var(--dn);margin-top:8px">⚠️ <b>Piyasa şoku:</b> BTC ${once(sk.t)} 15 dakikada %${(sk.d * 100).toFixed(1).replace(".", ",")} düştü. Yeni alımda temkinli ol (bilgi, sinyal değil).</div>` : ""}<div class="ixs">${["BTC", "ETH", "SOL", "BNB", "XRP"].map(c => { const G = S.GS.get(c + "1h")?.G; return `<a class="ixc" href="#/c/${c}"><span class="ixl">${c}</span><span class="ixb ${rk(deg(c))}" data-d="${c}">${yz(deg(c))}</span><div class="ixp">${fiy(c)}</div>${kiv(G?.c.slice(-48), deg(c) >= 0 ? "#387744" : "#d54d4d")}</a>`; }).join("")}</div>
+  return `${sk && Date.now() - sk.t < 72e5 ? `<div class="card" style="border-color:var(--dn);margin-top:8px">⚠️ <b>Piyasa şoku:</b> BTC ${once(sk.t)} 15 dakikada %${(sk.d * 100).toFixed(1).replace(".", ",")} düştü. Yeni alımda temkinli ol (bilgi, sinyal değil).</div>` : ""}${kararKart()}<div class="ixs">${["BTC", "ETH", "SOL", "BNB", "XRP"].map(c => { const G = S.GS.get(c + "1h")?.G; return `<a class="ixc" href="#/c/${c}"><span class="ixl">${c}</span><span class="ixb ${rk(deg(c))}" data-d="${c}">${yz(deg(c))}</span><div class="ixp">${fiy(c)}</div>${kiv(G?.c.slice(-48), deg(c) >= 0 ? "#387744" : "#d54d4d")}</a>`; }).join("")}</div>
 ${rejKart()}<h2>Öne Çıkan Sinyaller</h2>${L.length ? L.map(sinKart).join("") + `<a class="calc" href="#/sinyal" style="text-decoration:none">Tüm sinyaller (${kes().filter(anaTf).length}) ›</a>` : bosKart(S.yuk < 1 ? `Mumlar yükleniyor… %${Math.round(S.yuk * 100)}` : "Şu an 4 saatlik ya da günlük sinyal yok. Her mum kapanışında yeniden taranır.")}
 <h2>Günün Yükselenleri</h2><div class="card">${H.slice(0, 5).map(x => satir(x.coin, kisa(S.F.get(x.s)?.q))).join("") || '<div class="empty">Yükleniyor…</div>'}</div><h2>Günün Düşenleri</h2><div class="card">${H.slice(-5).reverse().map(x => satir(x.coin, kisa(S.F.get(x.s)?.q))).join("") || '<div class="empty">Yükleniyor…</div>'}</div>${haber(4)}`;
 }

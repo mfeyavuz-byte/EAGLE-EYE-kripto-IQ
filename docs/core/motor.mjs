@@ -2,6 +2,7 @@
 // Mum: { t, o, h, l, c, v, q, kapali }  (t = açılış ms, q = USDT hacmi)
 import { sma, ema, rsi, macd, atr, bollinger, keltner, adx, supertrend, oncekiTepe } from "./gosterge.mjs";
 
+export const SURUM = 1;      // kural sürümü: kurulum ya da çıkış kuralı değişince +1 (test/sayim.test.mjs özeti denetler)
 export const ISINMA = 210;   // EMA200 oturmadan sinyal yok
 export const CIKIS = { STOP: 2, HEDEF: 3, HEDEF_MUM: 20, IZ: 3, IZ_MUM: 100 };
 

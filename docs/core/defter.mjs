@@ -1,6 +1,7 @@
 // Sinyal defteri + canlı karne + kâğıt kasa — saf. Kural ölçümle aynı: sinyal mumu kapanır, sonraki açılıştan giriş, HEDEF çıkışı, maliyet %0,30.
 // Yeniden başlamaya dayanıklı: her coin|tf için son işlenen mum tutulur, aradaki kapanışlar sırayla işlenir.
-import { hesapla, uyanlar, yurut, plan, kademeli, KANIT } from "./motor.mjs";
+import { hesapla, uyanlar, yurut, plan, kademeli, KANIT, SURUM } from "./motor.mjs";
+import { GEREK_GUN, gunEkle, gunSay, gunKur } from "./sayim.mjs";
 import { TF_MS } from "./veri.mjs";
 import { ETIKET } from "./etiket.mjs";
 // İşlem otopsisi: kaybeden işlem neden kaybetti (çıkıştan 3 mum sonra yazılır). stopavi = stop çıktıktan sonraki 3 mumda fiyat girişin üstüne döndü.
@@ -9,12 +10,12 @@ export function otopsi(k, G, j) { const N = []; if ((k.neden === "stop" || k.ned
 export const MALIYET = 0.003, KASA = { BAS: 10000, PAY: 0.05, ENCOK: 15, TF: ["4h", "1d"] };
 export const bos = t => ({ v: 1, bas: t, son: {}, acik: [], kapali: [], karne: {}, golge: {}, etiket: {}, kasa: { nakit: KASA.BAS, poz: [], islem: 0, egri: [] } });
 
-const say = (T, k, net, R) => { const x = (T[k] ??= { n: 0, kaz: 0, net: 0, R: 0 }); x.n++; if (net > 0) x.kaz++; x.net += net; x.R += R; };
+const say = (T, k, net, R) => { const x = (T[k] ??= { n: 0, kaz: 0, net: 0, R: 0 }); x.n++; if (net > 0) x.kaz++; x.net += net; x.R += R; return x; };
 function kasaAl(D, a) { const K = D.kasa; if (!KASA.TF.includes(a.tf) || K.poz.length >= KASA.ENCOK || K.poz.some(p => p.coin === a.coin)) return;
   // korelasyon sınırı: aynı kümeden (r > 0,8) en çok 2 pozisyon
   if (typeof D.kor === "function" && K.poz.filter(p => (D.kor(a.coin, p.coin) ?? 0) > 0.8).length >= 2) return;
-  // ≥ 30 sonuçtan sonra ¼ Kelly (eksi karnede 0 → alınmaz) · art arda 5 kayıpta pay yarıya iner
-  const x = D.karne[`${a.tf}|${a.kurulum}`], pay = (x?.n >= 30 ? kelly(x) : KASA.PAY) * (K.seri >= 5 ? 0.5 : 1); if (!pay) return;
+  // ≥ 30 ayrı günden sonra ¼ Kelly (eksi karnede 0 → alınmaz) · art arda 5 kayıpta pay yarıya iner
+  const x = D.karne[`${a.tf}|${a.kurulum}`], pay = (gunSay(x) >= GEREK_GUN ? kelly(x) : KASA.PAY) * (K.seri >= 5 ? 0.5 : 1); if (!pay) return;
   const deger = K.nakit + K.poz.reduce((s, p) => s + p.tutar, 0), hf = Math.floor((a.t0 + 3 * 864e5) / 6048e5);
   // haftalık fren: kasa bu hafta −%8'e indiyse hafta bitene kadar yeni alım yok
   if (K.hafta?.w !== hf) K.hafta = { w: hf, bas: deger }; if (deger / K.hafta.bas - 1 <= -0.08) return;
@@ -35,7 +36,7 @@ export function isle(D, coin, tf, seri, etiketci = null) {
     const r = yurut(G, g, a.atr, "HEDEF"); if (!r || r.j > i) continue;
     const net = r.getiri - MALIYET; sil(); kasaKapat(D, a.id, net);
     const k = { ...a, cikis: r.cikis, t1: m[r.j].t + TF_MS[tf], neden: r.neden, net, R: r.R }; D.kapali.unshift(k); kap.push(k); if (D.kapali.length > 400) (D.arsivBek ??= []).push(...D.kapali.splice(400));   // taşan kayıt silinmez: bot aylık arşive yazar
-    say(D.karne, `${tf}|${a.kurulum}`, net, r.R); for (const e of a.et || []) say(D.etiket, `${e}|1`, net, r.R); for (const e of a.etyok || []) say(D.etiket, `${e}|0`, net, r.R);
+    if ((a.sr ?? 1) !== SURUM) continue; const kn = say(D.karne, `${tf}|${a.kurulum}`, net, r.R); gunEkle(kn, a.t0, net); if (a.mal != null) { kn.gn = (kn.gn || 0) + 1; kn.gt = (kn.gt || 0) + r.getiri - a.mal; } for (const e of a.et || []) say(D.etiket, `${e}|1`, net, r.R); for (const e of a.etyok || []) say(D.etiket, `${e}|0`, net, r.R);
   } };
   let bas = m.findIndex(x => x.t > once); if (bas < 0) bas = ik;
   for (let i = bas; i <= ik; i++) {
@@ -43,7 +44,7 @@ export function isle(D, coin, tf, seri, etiketci = null) {
     for (const k of uyanlar(G, i)) {
       if (D.acik.some(a => a.coin === coin && a.tf === tf && a.kurulum === k)) continue;
       const t0 = G.t[i] + TF_MS[tf], giris = i < ik ? G.o[i + 1] : seri[i + 1]?.o ?? G.c[i]; if (i < ik && G.t[i + 1] !== t0) continue;
-      const a = { id: `${coin}|${tf}|${k}|${G.t[i]}`, coin, tf, kurulum: k, kanit: KANIT.has(`${tf}|${k}`), t: G.t[i], t0, atr: G.atr[i], ...plan(giris, G.atr[i]) }; if (!(a.stop > 0)) continue;
+      const a = { id: `${coin}|${tf}|${k}|${G.t[i]}`, coin, tf, kurulum: k, kanit: KANIT.has(`${tf}|${k}`), t: G.t[i], t0, atr: G.atr[i], sr: SURUM, ...plan(giris, G.atr[i]) }; if (!(a.stop > 0)) continue;
       if (etiketci) { const e = etiketci(G, i, a); a.et = e.var; a.etyok = e.yok; }
       D.acik.push(a); kasaAl(D, a); ac.push(a);
     }
@@ -55,13 +56,14 @@ export function isle(D, coin, tf, seri, etiketci = null) {
   return { ac, kap };
 }
 export function kasaDeger(D, fiyat) { return D.kasa.nakit + D.kasa.poz.reduce((s, p) => s + p.tutar * (fiyat(p.coin) > 0 ? fiyat(p.coin) / p.giris : 1), 0); }
-// ¼ Kelly (tavan %5): yalnız ≥ 30 sonuçlu ve artıda olan kurulumda
-export function kelly(x) { if (!x || x.n < 30 || x.net <= 0) return 0; const p = x.kaz / x.n, b = 1.5; return Math.max(0, Math.min(0.05, (p - (1 - p) / b) / 4)); }
+// ¼ Kelly (tavan %5): yalnız ≥ 30 ayrı günlü ve artıda olan kurulumda
+export function kelly(x) { if (gunSay(x) < GEREK_GUN || x.net <= 0) return 0; const p = x.kaz / x.n, b = 1.5; return Math.max(0, Math.min(0.05, (p - (1 - p) / b) / 4)); }
 export { kasaAl as _kasaAl };
 // Evren dışı coinin (ör. tokenize hisse) kayıtlarını karne sayılarından geri alıp siler; kasa hareketine dokunmaz. Kaç kayıt silindiğini döndürür.
 export function ayikla(D, disari) {
   const al = (o, k, net, R) => { const x = o?.[k]; if (!x) return; x.n--; if (net > 0) x.kaz--; x.net -= net; x.R -= R; if (x.n <= 0) delete o[k]; }, n = D.acik.length + D.kapali.length;
   D.kapali = D.kapali.filter(k => { if (!disari(k.coin)) return true; const a = `${k.tf}|${k.kurulum}`; al(D.karne, a, k.net, k.R); for (const e of k.et || []) al(D.etiket, `${e}|1`, k.net, k.R); for (const e of k.etyok || []) al(D.etiket, `${e}|0`, k.net, k.R); if (k.g != null) al(D.golge, a, k.g, 0); return false; });
+  if (n !== D.acik.length + D.kapali.length) { for (const k in D.karne) delete D.karne[k].gl; gunKur(D); }
   D.acik = D.acik.filter(a => !disari(a.coin)); for (const k in D.son) if (disari(k.split("|")[0])) delete D.son[k];
   return n - D.acik.length - D.kapali.length;
 }

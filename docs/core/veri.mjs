@@ -71,17 +71,28 @@ export function mumIsle(seri, m, tf, enCok = 600) {
   return "eski";
 }
 
-// Canlı akış. olay.mum(s, tf, seri, kapandi) · olay.fiyat([{s, c, o, q}]) · olay.durum("bağlı" | "kopuk" | "yükleniyor")
+// Saklanan kapanmış mumlardan ne eksik (saf): 0 = güncel, n = son n mum, null = baştan indir (boşluklu, kısa ya da çok eski)
+export function eksikMum(d, tf, simdi, enCok) { const ms = TF_MS[tf]; if (!d || d.length < 220 || d.some((x, i) => i && x.t - d[i - 1].t !== ms)) return null; const n = Math.floor(simdi / ms) - 1 - d.at(-1).t / ms; return n < 0 || n > enCok / 2 ? null : n; }
+export const mumEkle = (d, y, enCok) => (y.length ? [...d.filter(x => x.t < y[0].t), ...y].slice(-enCok) : d);
+// Canlı akış. depo: (anahtar) → saklanan mumlar (yalnız ilk açılışta). olay.mum(s, tf, seri, kapandi) · olay.fiyat([{s, c, o, q}]) · olay.durum("bağlı" | "kopuk" | "yükleniyor")
 export class Akis {
-  constructor({ semboller, tfler = ["15m", "1h", "4h", "1d"], gecmisMum = 500, olay = {} }) { Object.assign(this, { semboller, tfler, gecmisMum, olay }); this.seri = new Map(); this.k = 0; this.kapat = false; this.sonMesaj = 0; }
+  constructor({ semboller, tfler = ["15m", "1h", "4h", "1d"], gecmisMum = 500, olay = {}, depo = null }) { Object.assign(this, { semboller, tfler, gecmisMum, olay, depo }); this.seri = new Map(); this.k = 0; this.kapat = false; this.sonMesaj = 0; }
   al(s, tf) { return this.seri.get(s + tf); }
   // REST ten yükle ve bildir: ilk açılışta ve kopma / eksik mum sonrası aynı yol → aradaki kapanışların sinyali kaçmaz
   async yukle(s, tf) { const d = await mumlar(s, tf, this.gecmisMum); this.seri.set(s + tf, d); this.olay.mum?.(s, tf, d, true); }
-  async doldur() {
-    const is = this.semboller.flatMap(s => this.tfler.map(tf => [s, tf]));
-    await Promise.all(Array.from({ length: 10 }, async () => { for (let x; (x = is.shift());) { try { await this.yukle(...x); } catch (e) { this.olay.hata?.(x[0], x[1], e); } } }));
+  // İlk açılış: saklanan mum güncelse hiç istek yok (oluşan mum akıştan gelir), az eksikse yalnız eksik kısım, olmazsa baştan
+  async ilk(s, tf) {
+    const d = await this.depo?.(s + tf), n = eksikMum(d, tf, Date.now(), this.gecmisMum), koy = m => { this.seri.set(s + tf, m); this.olay.mum?.(s, tf, m, true); };
+    if (n === 0) return koy(d); if (n == null) return this.yukle(s, tf);
+    try { const y = await mumlar(s, tf, n + 2), m = mumEkle(d, y, this.gecmisMum); if (y[0]?.t > d.at(-1).t + TF_MS[tf]) return this.yukle(s, tf); koy(m); } catch (e) { koy(d); throw e; }
   }
-  async baslat() { this.baglan(); this.bekci = setInterval(() => { if (this.ws && Date.now() - this.sonMesaj > 30000) this.ws.close(); }, 10000); await this.doldur(); }
+  async doldur(ilk = false) {
+    const is = this.semboller.flatMap(s => this.tfler.map(tf => [s, tf]));
+    await Promise.all(Array.from({ length: 10 }, async () => { for (let x; (x = is.shift());) { try { await (ilk ? this.ilk(...x) : this.yukle(...x)); } catch (e) { this.olay.hata?.(x[0], x[1], e); } } }));
+  }
+  async baslat() { this.baglan(); this.bekci = setInterval(() => { if (this.ws && Date.now() - this.sonMesaj > 30000) this.ws.close(); }, 10000); await this.doldur(!!this.depo);
+    // az işlem gören coinde akıştan mum geç gelir: 20 sn sonra hâlâ oluşan mumu olmayan seri REST'ten tamamlanır
+    if (this.depo) setTimeout(() => { if (!this.kapat) for (const s of this.semboller) for (const tf of this.tfler) if (this.al(s, tf)?.at(-1)?.kapali) this.yukle(s, tf).catch(e => this.olay.hata?.(s, tf, e)); }, 20000); }
   baglan() {
     if (this.kapat) return;
     const w = (this.ws = new WebSocket(WS[this.k % WS.length] + "/stream")); this.sonMesaj = Date.now();

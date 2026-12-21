@@ -1,5 +1,6 @@
 // Kaldıraçlı kâğıt kasa + ayrı karne (uzun ve kısa) — saf simülasyon; gerçek emir yok. Spot deftere dokunmaz.
-import { hesapla } from "./motor.mjs";
+import { hesapla, SURUM } from "./motor.mjs";
+import { GEREK_GUN, gunEkle, gunSay } from "./sayim.mjs";
 import { TF_MS } from "./veri.mjs";
 import { V, uyanlarV, planV, yurutV, kaldirac, tasfiye, netV } from "./vadeli.mjs";
 export const VTF = ["1h", "4h", "1d"], KASA_TF = ["4h", "1d"], SEKIZ = 288e5;
@@ -17,7 +18,7 @@ function al(D, a, kor) {
   const K = D.kasa, P = K.poz, x = D.karne[`${a.tf}|${a.kurulum}`], d = a.d, f = D.fund[a.coin] || 0, gun = Math.floor(a.t0 / 864e5), haf = Math.floor((a.t0 + 3 * 864e5) / 6048e5);
   if (K.gun?.g !== gun) K.gun = { g: gun, bas: K.E }; if (K.hafta?.w !== haf) K.hafta = { w: haf, bas: K.E };
   if (!KASA_TF.includes(a.tf)) return "1 saatlik sinyal yalnız ölçülür"; if (a.L < 1) return "stop çok geniş (kaldıraç 1x altı)"; if (K.E <= 0) return "kasa boş"; if (P.length >= V.ENCOK) return `en çok ${V.ENCOK} pozisyon dolu`;
-  if (P.some(p => p.coin === a.coin)) return "bu coinde pozisyon var"; if (a.yon * f > V.FUND) return "funding kalabalık yönde"; if (x?.n >= 30 && x.net <= 0) return "kurulumun karnesi eksi";
+  if (P.some(p => p.coin === a.coin)) return "bu coinde pozisyon var"; if (a.yon * f > V.FUND) return "funding kalabalık yönde"; if (gunSay(x) >= GEREK_GUN && x.net <= 0) return "kurulumun karnesi eksi";
   if (K.E / K.gun.bas - 1 <= V.GUN) return "günlük zarar freni"; if (K.E / K.hafta.bas - 1 <= V.HAFTA) return "haftalık zarar freni";
   if (kor && P.filter(p => p.yon === a.yon && (kor(a.coin, p.coin) ?? 0) > 0.8).length >= 2) return "aynı kümede 2 pozisyon var";
   const nom = Math.min(riskPay(K) * K.E / d, V.HESAP * K.E - top(P.map(p => p.nom)), (V.TEMINAT * K.E - top(P.map(p => p.nom / p.L))) * a.L, (V.TOPRISK * K.E - top(P.map(p => p.nom * p.d))) / d);
@@ -42,7 +43,7 @@ export function isleV(D, coin, tf, seri, kor = null, vs = null) {
     if (a.giris !== e[g].o) { kur(a, e[g].o); const p = D.kasa.poz.find(p => p.id === a.id); if (p) Object.assign(p, { giris: a.giris, stop: a.stop, hedef: a.hedef, d: a.d, L: a.L, liq: a.liq }); }
     const r = yurutV(Y, g, a.atr, "HEDEF", a.yon); if (!r || e[r.j].t > m[i].t) continue;
     const s = netV(r, a.L, a.yon, a.fon); sil(); kapa(D, a.id, s, a.fon);
-    const x = (D.karne[`${tf}|${a.kurulum}`] ??= { n: 0, kaz: 0, net: 0, R: 0, tas: 0 }); x.n++; if (s.net > 0) x.kaz++; x.net += s.net; x.R += s.net / a.d; if (s.tasfiye) x.tas++;
+    if ((a.sr ?? 1) === SURUM) { const x = (D.karne[`${tf}|${a.kurulum}`] ??= { n: 0, kaz: 0, net: 0, R: 0, tas: 0 }); x.n++; if (s.net > 0) x.kaz++; x.net += s.net; x.R += s.net / a.d; if (s.tasfiye) x.tas++; gunEkle(x, a.t0, s.net); }
     D.kapali.unshift({ id: a.id, coin, tf, kurulum: a.kurulum, yon: a.yon, L: a.L, giris: a.giris, cikis: s.tasfiye ? a.liq : r.cikis, t0: a.t0, t1: e[r.j].t + TF_MS[tf], neden: s.tasfiye ? "tasfiye" : r.neden, net: s.net, R: s.net / a.d, fon: a.fon }); D.kapali.length = Math.min(D.kapali.length, 300);
   } };
   let bas = m.findIndex(x => x.t > once); if (bas < 0) bas = ik;
@@ -51,7 +52,7 @@ export function isleV(D, coin, tf, seri, kor = null, vs = null) {
     for (const [k, yon] of uyanlarV(G, i)) {
       if (D.acik.some(a => a.coin === coin && a.tf === tf && a.kurulum === k)) continue;
       const t0 = G.t[i] + TF_MS[tf]; if (i < ik && G.t[i + 1] !== t0) continue; const giris = acilis?.get(t0) ?? (acilis ? e.at(-1)?.c : null) ?? (i < ik ? G.o[i + 1] : seri[i + 1]?.o ?? G.c[i]);
-      const a = kur({ id: `${coin}|${tf}|${k}|${G.t[i]}`, coin, tf, kurulum: k, yon, t0, atr: G.atr[i], fon: 0 }, giris); if (!(a.stop > 0 && a.hedef > 0 && a.L >= 0.3)) continue;
+      const a = kur({ id: `${coin}|${tf}|${k}|${G.t[i]}`, coin, tf, kurulum: k, yon, t0, atr: G.atr[i], fon: 0, sr: SURUM }, giris); if (!(a.stop > 0 && a.hedef > 0 && a.L >= 0.3)) continue;
       D.acik.push(a); a.neden = al(D, a, kor) || "";
     }
   }

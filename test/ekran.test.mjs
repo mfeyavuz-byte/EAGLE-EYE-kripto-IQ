@@ -11,3 +11,7 @@ test("coin kıyası: getiri, düşüş, korelasyon", () => {
   assert.equal(b.kor, 1); assert.ok(e.kor > 0.9); assert.ok(e.dd < 0 && e.dd > -1); assert.equal(e.p[0], 0); assert.equal(e.t.length, 30);
 });
 test("CSV Excel biçimi", () => { assert.equal(csvMetni(["A", "B"], [["x\"y", 1.5], [null, 2]]), "\ufeffA;B\r\n\"x\"\"y\";1,5\r\n;2".replace(/^\ufeffA;B/, '\ufeff"A";"B"')); });
+test("Coinbase yedeği: 1 saatlikten 4 saatlik mum birleştirme", async () => {
+  const { birlestir } = await import("../docs/core/veri.mjs"), H = 36e5, m = Array.from({ length: 6 }, (_, k) => ({ t: 8 * H + k * H, o: 10 + k, h: 20 + k, l: 5 - k, c: 11 + k, v: 1, q: 2, kapali: k < 5 }));
+  const B = birlestir(m, 4, 4 * H); assert.equal(B.length, 2); assert.deepEqual([B[0].t, B[0].o, B[0].h, B[0].l, B[0].c, B[0].v, B[0].kapali], [8 * H, 10, 23, 2, 14, 4, true]); assert.equal(B[1].kapali, false);
+});

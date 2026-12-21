@@ -1,0 +1,26 @@
+// ana ekranı — app.mjs'den bölündü; ortak durum ve yardımcılar ../app.mjs'den gelir
+import { S, TFAD, TFL, bosKart, deg, esc, fiy, fp, isiRenk, kes, kisa, kiv, once, px, rejKart, rk, ry, satir, sinKart, tumSinyal, yz } from "../app.mjs";
+import { haber } from "./piyasa.mjs";
+import { uyumsuz } from "../core/etiket.mjs";
+import { KANIT } from "../core/motor.mjs";
+
+export function home() {
+  const L = kes().filter(x => x.kesin).slice(0, 4), H = [...S.E].filter(x => deg(x.coin) != null).sort((a, b) => deg(b.coin) - deg(a.coin)), sk = S.bot?.sok;
+  return `${sk && Date.now() - sk.t < 72e5 ? `<div class="card" style="border-color:var(--dn);margin-top:8px">⚠️ <b>Piyasa şoku:</b> BTC ${once(sk.t)} 15 dakikada %${(sk.d * 100).toFixed(1).replace(".", ",")} düştü. Yeni alımda temkinli ol (bilgi, sinyal değil).</div>` : ""}<div class="ixs">${["BTC", "ETH", "SOL", "BNB", "XRP"].map(c => { const G = S.GS.get(c + "1h")?.G; return `<a class="ixc" href="#/c/${c}"><span class="ixl">${c}</span><span class="ixb ${rk(deg(c))}" data-d="${c}">${yz(deg(c))}</span><div class="ixp">${fiy(c)}</div>${kiv(G?.c.slice(-48), deg(c) >= 0 ? "#387744" : "#d54d4d")}</a>`; }).join("")}</div>
+${rejKart()}<h2>Öne Çıkan Sinyaller</h2>${L.length ? L.map(sinKart).join("") + `<a class="calc" href="#/sinyal" style="text-decoration:none">Tüm sinyaller (${kes().length}) ›</a>` : bosKart(S.yuk < 1 ? `Mumlar yükleniyor… %${Math.round(S.yuk * 100)}` : "Şu an açık sinyal yok. Her mum kapanışında yeniden taranır.")}
+<h2>Günün Yükselenleri</h2><div class="card">${H.slice(0, 5).map(x => satir(x.coin, kisa(S.F.get(x.s)?.q))).join("") || '<div class="empty">Yükleniyor…</div>'}</div><h2>Günün Düşenleri</h2><div class="card">${H.slice(-5).reverse().map(x => satir(x.coin, kisa(S.F.get(x.s)?.q))).join("") || '<div class="empty">Yükleniyor…</div>'}</div>${haber(4)}`;
+}
+export const CH = { yuk: ["Yükselen", x => x.d > 0], dus: ["Düşen", x => x.d < 0], os: ["RSI < 30", x => x.r < 30], ob: ["RSI > 70", x => x.r > 70], e200: ["EMA 200 Üstü", x => x.e], st: ["Supertrend ↑", x => x.s === 1], rs: ["Güçlü (RS ≥ 80)", x => x.rs >= 80], sg: ["Sinyalli", x => x.sg], uy: ["RSI uyumsuzluğu", x => x.uy] };
+export function scan() {
+  const sg = new Set(tumSinyal().filter(x => x.kesin).map(x => x.coin)), L = S.E.map(({ coin }) => { const G = S.GS.get(coin + "4h")?.G, g = S.GS.get(coin + "1d")?.G, i = G?.c.length - 1, j = g?.c.length - 1; return { coin, d: deg(coin), h: S.F.get(coin + "USDT")?.q || 0, r: G?.rsi[i], s: G?.st.yon[i], e: g?.ema200[j] != null && g.c[j] > g.ema200[j], rs: S.rs[coin], sg: sg.has(coin), uy: G && i > 40 ? uyumsuz(G, i).length > 0 : false }; });
+  const F = L.filter(x => !S.chip || CH[S.chip][1](x)), K = { h: x => x.h, d: x => x.d ?? -9, r: x => x.r ?? -1, rs: x => x.rs ?? -1 }[S.sort]; F.sort((a, b) => K(b) - K(a));
+  return `<div class="scanbar" style="grid-template-columns:1fr"><select id="sort">${[["h", "Hacme göre"], ["d", "24 saat değişime göre"], ["r", "RSI'a göre (4 saat)"], ["rs", "Göreli güce göre"]].map(([k, a]) => `<option value="${k}" ${S.sort === k ? "selected" : ""}>${a}</option>`).join("")}</select></div><div class="chips">${Object.entries(CH).map(([k, [a]]) => `<button data-chip="${k}" class="${S.chip === k ? "on" : ""}">${a}</button>`).join("")}</div><p class="kv">${F.length} / ${L.length} coin · 24 saat hacmi ≥ 10 Mn$</p><div class="card">${F.map(x => satir(x.coin, `RSI ${x.r?.toFixed(0) ?? "—"} · RS ${x.rs ?? "—"} · ${kisa(x.h)}${x.sg ? " · 🎯" : ""}`)).join("") || '<div class="empty">Bu süzgece uyan coin yok.</div>'}</div>`;
+}
+export const fav = () => { const L = [...S.fav]; return L.length ? `<div class="isi" style="margin-top:12px">${L.map(c => `<a class="isk" href="#/c/${esc(c)}" style="background:${isiRenk(deg(c))}"><b>${esc(c)}</b><span>${ry(deg(c))}</span><small>${px(c) ? fp(px(c)) : "—"}</small></a>`).join("")}</div><div class="card" style="margin-top:10px">${L.map(c => satir(c, `RS ${S.rs[c] ?? "—"}`)).join("")}</div>` : `<div style="margin-top:12px">${bosKart("Coin sayfasındaki ☆ ile favori ekle.")}</div>`; };
+export function sinyal() {
+  const T = kes(), L = T.filter(x => !S.stf || x.tf === S.stf), K = L.filter(x => x.kesin), O = L.filter(x => !x.kesin);
+  return `<h2 style="margin-top:10px">Canlı Sinyaller <span class="fc">yalnız spot alım</span></h2><div class="seg">${["", ...TFL].map(t => `<button data-stf="${t}" class="${S.stf === t ? "on" : ""}">${t ? TFAD[t] : "Tümü"}</button>`).join("")}</div>
+${KANIT.size ? "" : `<div class="banner">ℹ️ Bu kuralların hiçbiri geçmiş ölçümünü geçemedi. Sinyaller bilgi içindir; ayrıntı <a class="sym-l" href="#/karne">Backtest</a> sekmesinde.</div>`}${S.rej?.durum === "RİSK KAPALI" ? `<div class="banner" style="background:#fdf0d8;border-color:#eed6a4">⚠️ ${S.rej.not}.</div>` : ""}
+<h2>Kesinleşen <span class="fc">${K.length}</span></h2>${K.slice(0, 40).map(sinKart).join("") || bosKart(S.yuk < 1 ? `Yükleniyor… %${Math.round(S.yuk * 100)}` : "Açık sinyal yok.")}<h2>Oluşan <span class="fc">${O.length} · mum kapanınca kesinleşir</span></h2>${O.slice(0, 15).map(sinKart).join("") || bosKart("Şu an oluşan kurulum yok.")}`;
+}
+export const botYok = () => bosKart(S.bot === false ? "Bot verisine ulaşılamadı. Bağlantı gelince kendiliğinden dolar." : "Bot verisi yükleniyor…");

@@ -87,8 +87,9 @@ test("HMM, ZigZag/Elliott, uyumsuzluk ve kalite notu", async () => {
 test("kripto veri etiketleri ve korelasyon sınırı", async () => {
   const { etiketle } = await import("../docs/core/etiket.mjs"); const m = seri(300, 5), G = hesapla(m), i = 299, s = { t: Date.UTC(2026, 11, 19), coin: "X", giris: G.c[i], stop: G.c[i] * 0.9, atr: 1 };
   const gun = Array.from({ length: 40 }, (_, k) => ({ t: k, o: 100, h: 101, l: 99, c: k < 33 ? 100 : 90, q: 1, kapali: true }));
-  const E = etiketle(G, i, s, { gun, derinlik: { a2: 5e4, b2: 5e4, ulasti: true }, oi7: -0.2, likUzun: 3e5, stabil30: 0.03 });
-  for (const e of ["incedefter", "yeni", "haftasonu", "temizlik", "likdalga", "stabilartis"]) assert.ok(E.includes(e), e);
+  const E = etiketle(G, i, s, { gun, derinlik: { a2: 5e4, b2: 5e4, ulasti: true }, oi7: -0.2, likUzun: 3e5, stabil30: 0.03, kilit: [{ t: s.t + 3 * 864e5, p: 0.02 }] });
+  for (const e of ["incedefter", "yeni", "haftasonu", "temizlik", "likdalga", "stabilartis", "kilit"]) assert.ok(E.includes(e), e);
+  assert.ok(!etiketle(G, i, s, { gun, kilit: [{ t: s.t + 9 * 864e5, p: 0.05 }, { t: s.t + 864e5, p: 0.005 }] }).includes("kilit"));
   const D = bos(0); Object.defineProperty(D, "kor", { value: () => 0.9 }); D.kasa.poz = [{ coin: "A", tutar: 1 }, { coin: "B", tutar: 1 }];
   const t = JSON.stringify(D); assert.ok(!t.includes("kor"));
 });

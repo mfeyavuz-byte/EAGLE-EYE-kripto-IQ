@@ -1,0 +1,5 @@
+// GitHub'da zaman dilimlerine bölünen koşuyu birleştirir: node research/topla.mjs tur1|tur7 <parça klasörü> (her parça: <tf>/olcum.json)
+import { readFileSync, writeFileSync, readdirSync } from "node:fs"; import { join } from "node:path"; import { bh, karar1, JS } from "./ortak.mjs"; import { karar7 } from "./tur7.mjs";
+const [is, dir] = process.argv.slice(2), f = new URL("../docs/veri/olcum.json", import.meta.url), O = JSON.parse(readFileSync(f, "utf8")), P = readdirSync(dir).map(tf => [tf, JSON.parse(readFileSync(join(dir, tf, "olcum.json"), "utf8"))]);
+if (is === "tur1") { const s = ["1d", "4h", "1h", "15m"].flatMap(tf => { const p = P.find(x => x[0] === tf); if (!p) throw new Error("parça eksik: " + tf); return p[1].sonuc.filter(x => x.tf === tf); }); writeFileSync(f, JS({ ...O, tarih: P[0][1].tarih, evren: P[0][1].evren, sonuc: karar1(s) })); console.log("deneme", s.length, "geçen", s.filter(x => x.gecer).length); }
+else { const s = P.flatMap(p => p[1].tur7.sonuc); writeFileSync(f, JS({ ...O, tur7: { ...P[0][1].tur7, sonuc: karar7(bh(s)) } })); console.log("deneme", s.length, "geçen", s.filter(x => x.gecer).length); }

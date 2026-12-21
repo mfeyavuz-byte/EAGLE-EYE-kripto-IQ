@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import { iste, gecmis, evrenMi, TF_MS } from "../docs/core/veri.mjs";
 import { hesapla, uyanlar, yurut, KURULUMLAR, ISINMA } from "../docs/core/motor.mjs";
 import { sma } from "../docs/core/gosterge.mjs";
+import { karar1 } from "./ortak.mjs";
 
 const GUN = 864e5, SON = process.env.SON ? Date.parse(process.env.SON) : Date.UTC(2026, 11, 20), BAS = { "1d": Date.UTC(2018, 0, 1), "4h": Date.UTC(2020, 0, 1), "1h": Date.UTC(2023, 0, 1), "15m": Date.UTC(2025, 6, 1) };
 const MALIYET = 0.003, HACIM = 1e7, TIP = ["HEDEF", "IZ"], DIR = process.env.VERI_DIR || join(tmpdir(), "kriptoiq-veri"); mkdirSync(DIR, { recursive: true });
@@ -79,10 +80,8 @@ for (const tf of tfler) for (const k of [...Object.keys(KURULUMLAR), "ESKI"]) fo
   const ucluk = [0, 1, 2].map(j => ort(x.filter(t => Math.min(2, Math.floor((t.t - BAS[tf]) / ((SON - BAS[tf]) / 3))) === j).map(t => t.net)));
   S.push({ tf, k, tip, n: x.length, nT: te.length, og: ort(og.map(t => t.net)), te: ort(te.map(t => t.net)), kazT: kaz(te), kfT: kf(te), R: ort(te.map(t => t.R)), btcT: ort(te.filter(t => t.btc != null).map(t => t.net - t.btc)), ucluk, boga: ort(x.filter(t => t.boga === true).map(t => t.net)), ayi: ort(x.filter(t => t.boga === false).map(t => t.net)), p: pDeger(te) });
 }
-const sira = [...S].sort((a, b) => a.p - b.p), M = Math.max(48, S.length); let esik = -1; sira.forEach((x, i) => { if (x.p <= 0.1 * (i + 1) / M) esik = i; }); sira.forEach((x, i) => { x.bh = i <= esik; });
-for (const x of S) x.gecer = x.nT >= 30 && x.te >= 0.005 && x.kazT >= 0.52 && x.og > 0 && x.ucluk.every(u => u > 0) && x.bh;
+const CIKTI = KOK + "../docs/veri/olcum.json", once = existsSync(CIKTI) ? JSON.parse(readFileSync(CIKTI, "utf8")) : {}, HEP = karar1([...(once.sonuc || []).filter(x => !tfler.includes(x.tf)), ...S]);   // BH bütün zaman dilimlerine birlikte
 const y = v => v == null ? "—" : (v * 100).toFixed(2);
 console.log("tf  kurulum/çıkış    n(test) | öğr% test% kaz% KF  R | BTC farkı | üçlük% | boğa/ayı% | p");
 for (const x of S) console.log(`${x.gecer ? "✅" : "· "} ${x.tf.padEnd(3)} ${(x.k + "/" + x.tip).padEnd(14)} ${x.n}(${x.nT}) | ${y(x.og)} ${y(x.te)} ${((x.kazT || 0) * 100).toFixed(0)} ${x.kfT?.toFixed(2)} ${x.R?.toFixed(2)} | ${y(x.btcT)} | ${x.ucluk.map(y).join("/")} | ${y(x.boga)}/${y(x.ayi)} | ${x.p.toFixed(3)}${x.bh ? "*" : ""}`);
-const CIKTI = KOK + "../docs/veri/olcum.json", once = existsSync(CIKTI) ? JSON.parse(readFileSync(CIKTI, "utf8")) : {};
-writeFileSync(CIKTI, JSON.stringify({ ...once, tarih: new Date(SON).toISOString().slice(0, 10), maliyet: MALIYET, hacim: HACIM, evren: hepsi.length, sonuc: [...(once.sonuc || []).filter(x => !tfler.includes(x.tf)), ...S] }, (k, v) => (typeof v === "number" && !Number.isInteger(v) ? +v.toFixed(5) : v), 1));
+writeFileSync(CIKTI, JSON.stringify({ ...once, tarih: new Date(SON).toISOString().slice(0, 10), maliyet: MALIYET, hacim: HACIM, evren: hepsi.length, sonuc: HEP }, (k, v) => (typeof v === "number" && !Number.isInteger(v) ? +v.toFixed(5) : v), 1));

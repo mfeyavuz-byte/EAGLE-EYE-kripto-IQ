@@ -9,6 +9,7 @@ Kardeşler: `~/Desktop/abd-bot` (EAGLE EYE: US IQ — ABD hisse + opsiyon) · `~
 - Önce ölç, sonra aç: yeni kural = önce etiket + karne (walk-forward), kanıtlanınca canlı; ölçülmeyen kural "ℹ️ bilgi". "Temkinli ol ama kaldırma": rejim/risk uyarı ekler, sinyali silmez. Çekirdek özellik sorulmadan kaldırılmaz.
 - Claude token / API anahtarı / şifre GİRMEZ; sırları kullanıcı ekler. Depoya sır, kişisel e-posta YAZILMAZ (yalnız ornek@ örnekleri).
 - İzin/onay istemeden ÖNCE kısa Türkçe: ne değişecek, neden, onaylamazsan ne olur. Komutları güvenlik istemine takılmayacak sadelikte kur (karmaşık heredoc yerine betik dosyası).
+- 💻 Ölçüm / backtest koşuları Mac'te KOŞMAZ, yalnız GitHub Actions'ta (`gh workflow run olcum.yml -f is=…`); Mac'te yalnız birim testleri (kullanıcı kararı 2026-12-21).
 - Push'u kullanıcı yapar (GitHub Desktop → Push origin). Claude yalnız `tools/yayinla.sh` ile commit atar.
 - Kısa Türkçe, token tasarruflu; başlıklar özenli Türkçe, her kelime büyük harfle.
 

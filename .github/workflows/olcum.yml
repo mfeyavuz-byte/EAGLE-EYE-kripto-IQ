@@ -1,28 +1,66 @@
-name: Haftalık Ölçüm
-# Kurulumları günlük ve 4 saatlik mumda yeniden ölçer, docs/veri/olcum.json'u günceller. Canlıya alma kararı otomatik DEĞİL (KANIT elle, kullanıcı onayıyla).
+name: Ölçüm
+# Bütün ölçümler burada koşar, Mac'te KOŞMAZ (kullanıcı kararı 2026-12-21).
+# haftalik: günlük + 4 saatlik yeniden ölçüm (pazar) · tur1: 1. tur dört zaman dilimi yan yana · tur7: kısa sinyal, spot çıkışı
+# Başlat: gh workflow run olcum.yml -f is=tur7. Sonuç docs/veri/olcum.json'a yazılır; canlıya alma kararı otomatik DEĞİL (KANIT elle, kullanıcı onayıyla).
 on:
   schedule:
     - cron: "15 3 * * 0"
   workflow_dispatch:
+    inputs:
+      is:
+        type: choice
+        options: [haftalik, tur1, tur7]
+        default: haftalik
+      son:
+        description: "Son gün (tur1 / tur7)"
+        default: "2026-12-20"
 permissions:
   contents: write
 concurrency:
-  group: olcum
+  group: olcum-${{ inputs.is || 'haftalik' }}
 jobs:
-  olcum:
+  haftalik:
+    if: github.event_name == 'schedule' || inputs.is == 'haftalik'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
+        with: { node-version: "22" }
+      - run: git clone -q --depth 1 https://github.com/mfeyavuz-byte/EAGLE-EYE-US-IQ.git ../abd-bot
       - run: SON=$(date -u +%F) node research/olc.mjs 1d 4h
-      - name: Kaydet
-        run: |
-          git config user.name "kriptoIQ bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/veri/olcum.json
-          git diff --cached --quiet && exit 0
-          git commit -q -m "📒 Haftalık ölçüm güncellendi"
-          git pull -q --rebase origin main && git push -q origin HEAD:main
+      - run: bash tools/olcum-kaydet.sh "📒 Haftalık ölçüm güncellendi"
+  parca:
+    if: inputs.is == 'tur1' || inputs.is == 'tur7'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      matrix:
+        tf: ${{ fromJSON(inputs.is == 'tur1' && '["1d","4h","1h","15m"]' || '["1d","4h"]') }}
+    env:
+      SON: ${{ inputs.son }}
+      VERI_DIR: ${{ github.workspace }}/../veri
+      IS: ${{ inputs.is }}
+      TF: ${{ matrix.tf }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: git clone -q --depth 1 https://github.com/mfeyavuz-byte/EAGLE-EYE-US-IQ.git ../abd-bot
+      - run: if [ "$IS" = tur1 ]; then node research/olc.mjs "$TF"; else node research/tur7.mjs "$TF"; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.tf }}
+          path: docs/veri/olcum.json
+  birlestir:
+    needs: parca
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - uses: actions/download-artifact@v4
+        with: { path: parca }
+      - env: { IS: "${{ inputs.is }}" }
+        run: node research/topla.mjs "$IS" parca && rm -rf parca && bash tools/olcum-kaydet.sh "📒 Ölçüm sonucu ($IS)"

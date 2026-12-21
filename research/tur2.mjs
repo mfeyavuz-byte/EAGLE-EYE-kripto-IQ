@@ -4,11 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sma } from "../docs/core/gosterge.mjs";
 import { rsPuan } from "../docs/core/motor.mjs";
+import { evrenMi } from "../docs/core/veri.mjs";
 const DIR = process.env.VERI_DIR || join(tmpdir(), "kriptoiq-veri"), GUN = 864e5, BAS = Date.UTC(2018, 0, 1), SON = Date.UTC(2026, 11, 20), MAL = 0.0015, N = 10, KOK = new URL(".", import.meta.url).pathname;
 const oku = f => { const b = readFileSync(f), a = new Float64Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), o = []; for (let i = 0; i < a.length; i += 6) o.push({ t: a[i], o: a[i + 1], h: a[i + 2], l: a[i + 3], c: a[i + 4], q: a[i + 5] }); return o; };
 // Veri düzeltmesi (sonuç görüldükten sonra eklendi, kural değişmedi): günlük seride boşluk = işlem durması / token takası (QUICK, BNX, SUN, COCOS…) →
 // boşluktan sonrası ayrı coin sayılır; eldeki pozisyon son kapanıştan çıkar. Aksi hâlde 1000:1 takas %99,9 kayıp görünüyordu.
-const V = new Map(); for (const f of readdirSync(DIR).filter(f => f.endsWith("_1d.bin"))) { const s = f.slice(0, -7), M = oku(join(DIR, f)); let b = 0, k = 0;
+const V = new Map(); for (const f of readdirSync(DIR).filter(f => f.endsWith("_1d.bin") && evrenMi(f.slice(0, -7)))) { const s = f.slice(0, -7), M = oku(join(DIR, f)); let b = 0, k = 0;
   for (let i = 1; i <= M.length; i++) if (i === M.length || M[i].t - M[i - 1].t !== GUN) { const m = M.slice(b, i); if (m.length >= 60) V.set(k ? `${s}#${k}` : s, { m, ix: new Map(m.map((x, j) => [x.t, j])), lik: sma(m.map(x => x.q), 30), c: m.map(x => x.c) }); b = i; k++; } }
 const B = V.get("BTCUSDT"), gunler = []; for (let t = BAS; t < SON; t += GUN) gunler.push(t);
 

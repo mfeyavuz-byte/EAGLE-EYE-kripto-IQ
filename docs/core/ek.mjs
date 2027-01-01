@@ -140,3 +140,90 @@ export function gunlukKarne(P) {
     return `• #${k}: ${a.length} işlem · isabet %${win} · ort ${ort >= 0 ? "+" : ""}${ort.toFixed(2)}%`;
   })].join("\n");
 }
+
+// 10) Volatilite hedefli pozisyon çarpanı (gölge/ölçüm: 20 bar gerçekleşen kasa oynaklığı)
+export function volHedefCarpan(egri, hedefVol = 0.25, win = 20) {
+  const eq = (egri || []).map(x => +(x?.[1] ?? x?.eq ?? x)).filter(v => v > 0);
+  if (eq.length < win + 1) return { carpan: 1, gercekVol: null };
+  const sl = eq.slice(-(win + 1)), r = [];
+  for (let i = 1; i < sl.length; i++) r.push(Math.log(sl[i] / sl[i - 1]));
+  const m = r.reduce((s, v) => s + v, 0) / r.length;
+  const v = Math.sqrt(r.reduce((s, x) => s + (x - m) ** 2, 0) / Math.max(1, r.length - 1)) * Math.sqrt(365);
+  if (!(v > 0)) return { carpan: 1, gercekVol: 0 };
+  return { carpan: +Math.min(1, Math.max(0.35, hedefVol / v)).toFixed(2), gercekVol: +(v * 100).toFixed(1) };
+}
+
+// 11) Gerçek kayma (slippage) defteri (bps; pozitif = aleyhte kayma)
+export function kaymaKaydet(P, { coin, sinyalPx, dolumPx, tarih = new Date().toISOString().slice(0, 10) } = {}) {
+  if (!P || !coin || !(sinyalPx > 0) || !(dolumPx > 0)) return null;
+  const bps = +(((dolumPx - sinyalPx) / sinyalPx) * 10000).toFixed(1);
+  P.kayma = [...(P.kayma || []), { d: tarih, coin, bps }].slice(-400);
+  return { d: tarih, coin, bps };
+}
+export function kaymaKarne(P, obj = false) {
+  const L = P?.kayma || [];
+  if (!L.length) return obj ? null : "📉 Kayma defteri boş (henüz kaydedilmiş dolum yok).";
+  const ort = L.reduce((s, x) => s + x.bps, 0) / L.length;
+  const son = L.slice(-30), ort30 = son.reduce((s, x) => s + x.bps, 0) / son.length;
+  const kotu = [...L].sort((a, b) => b.bps - a.bps)[0];
+  if (obj) return { n: L.length, ort: +ort.toFixed(1), ort30: +ort30.toFixed(1) };
+  return `📉 Kayma Karnesi (${L.length} işlem)\nOrt. kayma: ${ort >= 0 ? "+" : ""}${ort.toFixed(1)} bps · son ${son.length}: ${ort30 >= 0 ? "+" : ""}${ort30.toFixed(1)} bps\nEn yüksek: ${kotu.coin} ${kotu.bps >= 0 ? "+" : ""}${kotu.bps} bps (${kotu.d})`;
+}
+
+// 12) Kasa mutabakat bekçisi (nakit + açık pozisyon ↔ son kasa eğrisi)
+export function kasaMutabakat(D, fiyatOf, tolPct = 0.03) {
+  const K = D?.kasa; if (!K) return { ok: true, fark: 0, farkPct: 0, metin: null };
+  const sorun = [];
+  if (!Number.isFinite(K.nakit) || K.nakit < -1) sorun.push(`negatif nakit ($${Math.round(K.nakit || 0)})`);
+  let acikDeger = 0;
+  for (const p of K.poz || []) {
+    if (!(p.tutar > 0 && p.giris > 0)) { sorun.push(`bozuk pozisyon (${p.coin})`); continue; }
+    const f = +fiyatOf?.(p.coin) || p.giris;
+    acikDeger += p.tutar * (f / p.giris);
+  }
+  const eq = K.nakit + acikDeger, son = (K.egri || []).at(-1)?.[1];
+  const fark = son > 0 ? eq - son : 0, farkPct = son > 0 ? Math.abs(fark) / son : 0;
+  const ok = !sorun.length && farkPct <= tolPct;
+  return { ok, eq: +eq.toFixed(2), fark: +fark.toFixed(2), farkPct: +(farkPct * 100).toFixed(2), metin: ok ? null : `⚠️ Kasa mutabakat farkı: ${sorun.length ? sorun.join(", ") : `${fark >= 0 ? "+" : "−"}$${Math.abs(fark).toFixed(0)} (%${(farkPct * 100).toFixed(1)})`}` };
+}
+
+// 13) Çapraz bot kalp atışı (sessiz arıza bekçisi)
+export function caprazKalpAtisi(kaynaklar, now = Date.now(), maxSaat = 72) {
+  const uyar = [];
+  for (const k of kaynaklar || []) {
+    if (!k?.ad) continue;
+    if (!(k.ts > 0)) { uyar.push({ ad: k.ad, saat: null, metin: `⚠️ ${k.ad} verisi okunamadı` }); continue; }
+    const saat = (now - k.ts) / 36e5;
+    if (saat > (k.maxSaat || maxSaat)) uyar.push({ ad: k.ad, saat: +saat.toFixed(1), metin: `⚠️ ${k.ad} ${saat.toFixed(1)} saattir güncellenmedi` });
+  }
+  return uyar;
+}
+
+// 14) /kiyas COIN1 COIN2 — iki coinin 1H/1A getiri, oynaklık ve 30g korelasyon kıyası
+export function kiyasKomut(aSym, bSym, mumA, mumB, d24 = {}) {
+  const cA = (mumA || []).filter(m => m?.c > 0).map(m => m.c), cB = (mumB || []).filter(m => m?.c > 0).map(m => m.c);
+  if (cA.length < 20 || cB.length < 20) return `Kıyas için yeterli günlük mum yok: ${aSym} / ${bSym}`;
+  const ret = c => { const r = []; for (let i = 1; i < c.length; i++) r.push(c[i] / c[i - 1] - 1); return r; };
+  const rA = ret(cA.slice(-31)), rB = ret(cB.slice(-31)), n = Math.min(rA.length, rB.length);
+  const x = rA.slice(-n), y = rB.slice(-n), mx = x.reduce((s, v) => s + v, 0) / n, my = y.reduce((s, v) => s + v, 0) / n;
+  let num = 0, dx = 0, dy = 0; for (let i = 0; i < n; i++) { const vx = x[i] - mx, vy = y[i] - my; num += vx * vy; dx += vx * vx; dy += vy * vy; }
+  const corr = dx > 0 && dy > 0 ? num / Math.sqrt(dx * dy) : null;
+  const st = (c, sym) => {
+    const g7 = c.length > 7 ? (c.at(-1) / c.at(-8) - 1) * 100 : null;
+    const g30 = c.length > 30 ? (c.at(-1) / c.at(-31) - 1) * 100 : null;
+    const r = ret(c.slice(-31)), m = r.reduce((s, v) => s + v, 0) / r.length;
+    const vol = Math.sqrt(r.reduce((s, z) => s + (z - m) ** 2, 0) / Math.max(1, r.length - 1)) * Math.sqrt(365) * 100;
+    const f = v => v == null ? "—" : `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
+    return `• ${sym}: $${+c.at(-1).toPrecision(5)} · 7g ${f(g7)} · 30g ${f(g30)} · oynaklık %${vol.toFixed(0)}${d24[sym] != null ? ` · 24s ${f(d24[sym] * 100)}` : ""}`;
+  };
+  return [`⚖️ Kıyas · ${aSym} vs ${bSym}`, st(cA, aSym), st(cB, bSym), `• 30g korelasyon: ${corr != null ? corr.toFixed(2) : "—"}`].join("\n");
+}
+
+// 15) /karar Telegram satır içi butonları + onay/beklet kaydı
+export function kararButonlari() {
+  return { inline_keyboard: [[
+    { text: "📊 Kasa", callback_data: "kom:kasa" },
+    { text: "🔬 Otopsi", callback_data: "kom:otopsi" },
+    { text: "☀️ Brifing", callback_data: "kom:brifing" }
+  ]] };
+}

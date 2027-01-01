@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { stopKalite, depegDenetle, anomaliDenetle, rsZirve52, btcBetaButce, yaklasmaUyari, otopsiOzet, hesapKomut, gunlukEkle, gunlukKarne } from "../docs/core/ek.mjs";
+import { stopKalite, depegDenetle, anomaliDenetle, rsZirve52, btcBetaButce, yaklasmaUyari, otopsiOzet, hesapKomut, gunlukEkle, gunlukKarne, volHedefCarpan, kaymaKaydet, kaymaKarne, kasaMutabakat, caprazKalpAtisi, kiyasKomut, kararButonlari } from "../docs/core/ek.mjs";
 import { cevap } from "../bot/komut.mjs";
 
 test("stopKalite, depegDenetle, anomaliDenetle, rsZirve52, btcBetaButce", () => {
@@ -25,7 +25,7 @@ test("stopKalite, depegDenetle, anomaliDenetle, rsZirve52, btcBetaButce", () => 
   assert.ok(bt && typeof bt.beta === "number");
 });
 
-test("yaklasmaUyari, otopsiOzet, hesapKomut, gunluk ve yeni Telegram komutları", () => {
+test("yaklasmaUyari, otopsiOzet, hesapKomut, gunluk, kiyas, kayma, mutabakat, kalpAtisi", () => {
   assert.equal(yaklasmaUyari([{ coin: "BTC", tip: "stop", seviye: 90000 }], () => 90500).length, 1);
   assert.match(otopsiOzet([{ net: -0.04, oto: ["stopavi", "haftasonu"] }, { net: -0.02, oto: ["stopavi"] }]), /Stop avı.*%100/);
   assert.match(hesapKomut("BTC 100000 95000 1", 10000), /0\.02 BTC/);
@@ -34,11 +34,29 @@ test("yaklasmaUyari, otopsiOzet, hesapKomut, gunluk ve yeni Telegram komutları"
   const P = { cekirdek: { E: 10500 }, spot: { E: 10200 }, arsN: 240, depeg: [] };
   assert.match(gunlukEkle(P, "BTC +5.0 plan", "2027-01-01"), /Kaydedildi/);
   assert.match(gunlukKarne(P), /#plan: 1 işlem/);
+  assert.equal(kaymaKaydet(P, { coin: "SOL", sinyalPx: 100, dolumPx: 100.3, tarih: "2027-01-01" }).bps, 30);
+  assert.match(kaymaKarne(P), /\+30\.0 bps/);
 
-  const x = { F: new Map([["BTC", 95000]]), D: { acik: [], kapali: [{ net: -0.03, oto: ["stopavi"] }], karne: {}, kasa: { nakit: 10000, poz: [] } }, P, rej: { durum: "RİSK AÇIK", not: "" }, fng: 55, kasa: 10000, KASA_BAS: 10000, ad: k => k, alarmlar: [], d24: { BTC: 0.02 }, fund: { BTC: 0.0001 } };
+  const eqH = Array.from({ length: 25 }, (_, i) => [i, 10000 * (i % 2 ? 1.05 : 0.95)]);
+  assert.ok(volHedefCarpan(eqH, 0.25, 20).carpan < 1);
+  const D = { acik: [], kapali: [{ net: -0.03, oto: ["stopavi"] }], karne: {}, kasa: { nakit: 10000, poz: [], egri: [[1, 10000]] } };
+  assert.equal(kasaMutabakat(D, () => 100).ok, true);
+  assert.equal(kasaMutabakat({ kasa: { nakit: -50, poz: [], egri: [[1, 10000]] } }, () => 100).ok, false);
+  const now = Date.now();
+  assert.equal(caprazKalpAtisi([{ ad: "bistIQ", ts: now - 80 * 36e5 }], now, 72).length, 1);
+  assert.equal(kararButonlari().inline_keyboard[0].length, 3);
+
+  const mA = Array.from({ length: 35 }, (_, i) => ({ c: 100 + i + Math.sin(i) }));
+  const mB = Array.from({ length: 35 }, (_, i) => ({ c: 50 + i * 0.5 + Math.sin(i) * 0.5 }));
+  assert.match(kiyasKomut("SOL", "AVAX", mA, mB, { SOL: 0.03 }), /SOL vs AVAX.*korelasyon/s);
+
+  const x = { F: new Map([["BTC", 95000]]), D, P, rej: { durum: "RİSK AÇIK", not: "" }, fng: 55, kasa: 10000, KASA_BAS: 10000, ad: k => k, alarmlar: [], d24: { BTC: 0.02 }, fund: { BTC: 0.0001 }, mum: c => c === "SOL" ? mA : mB };
   assert.match(cevap("/hesap BTC 100000 95000", x), /Pozisyon Hesabı/);
   assert.match(cevap("/otopsi", x), /Kayıp Otopsisi/);
   assert.match(cevap("/brifing", x), /Sabah Brifingi/);
   assert.match(cevap("/karar", x), /Karar Özeti/);
   assert.match(cevap("/gunluk", x), /İşlem Günlüğü/);
+  assert.match(cevap("/kiyas SOL AVAX", x), /SOL vs AVAX/);
+  assert.match(cevap("/kayma", x), /\+30\.0 bps/);
+  assert.match(cevap("/mutabakat", x), /mutabakatı tamam/);
 });

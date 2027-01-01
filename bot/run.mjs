@@ -25,7 +25,7 @@ import { createHash } from "node:crypto";
 import { muhurle } from "./muhur.mjs";
 import { hmmBtc } from "../docs/core/hmm.mjs";
 import { cevap } from "./komut.mjs";
-import { depegDenetle } from "../docs/core/ek.mjs";
+import { anomaliDenetle, caprazKalpAtisi, depegDenetle, kararButonlari, kasaMutabakat, yaklasmaUyari } from "../docs/core/ek.mjs";
 // Alarmlar: depo değişkeni ALARMLAR (ör. "BTC fiyat< 45000; ETH rsi4h< 30"); durum panel.json'a özet anahtarla yazılır, seviyeler açığa çıkmaz
 const AL = alarmOku(process.env.ALARMLAR).map(a => ({ ...a, k: createHash("sha1").update(a.k).digest("hex").slice(0, 10) }));
 
@@ -137,6 +137,8 @@ function yaz() {
   if (D.yaris) for (const X of [D.yaris.A, D.yaris.B]) if (!X.egri.length || t - X.egri.at(-1)[0] >= 36e5) { X.egri.push([t, +kasaDeger({ kasa: X }, c => F.get(c)).toFixed(2)]); if (X.egri.length > 2000) X.egri = X.egri.filter((_, i) => i % 2 === 0); }
   const Q = KV.kasa, w = degerV(KV, c => vadeliFiyat(KV, c, F.get(c))); if (!Q.egri.length || t - Q.egri.at(-1)[0] >= 36e5) { Q.egri.push([t, +w.toFixed(2)]); if (Q.egri.length > 2000) Q.egri = Q.egri.filter((_, i) => i % 2 === 0); }
   P.kiyas = kiyasEkle(P.kiyas || [], t, v, w, F.get("BTC"), KC.t ? KC.E : null);
+  const mut = kasaMutabakat(D, c => F.get(c)); P.mutabakat = !mut.ok ? mut : null;
+  const anm = []; for (const { s, coin } of E.slice(0, 30)) { const an = anomaliDenetle(coin, A.al(s, "4h") || []); if (an && (an.fitil || an.hacimCokus)) anm.push(an); } P.anomali = anm.slice(0, 10);
   Object.assign(P, { t, rej, fng, saglik: { akis, hata, seri: A.seri.size, acik: D.acik.length, bas: t0 }, push: { pub: vapid()?.pub || null, abone: aboneler().length, alarm: AL.length } }); writeFileSync(dosya + ".yeni", JSON.stringify(P)); renameSync(dosya + ".yeni", dosya);
 }
 // mühür satırlarını "muhur" dalına ekle (yalnız Actions'ta MUHUR betiği varsa); başarısızsa satırlar bekler
@@ -149,7 +151,9 @@ function yedekle() { const w = Math.floor((Date.now() + 3 * 864e5) / 6048e5); if
 let sonAlarm = 0;
 async function alarmlar() { if (!AL.length || Date.now() - sonAlarm < 6e4) return; sonAlarm = Date.now(); P.alarm ??= {};
   const cal = denetle(AL, P.alarm, a => { const d = a.tf ? A.al(a.c + "USDT", a.tf) : null; return { px: F.get(a.c), G: d?.length > 210 ? hesapla(d) : null }; });
-  for (const a of cal) await gonder(alarmMetni(a, F.get(a.c)), { url: "#/c/" + a.c }); }
+  for (const a of cal) await gonder(alarmMetni(a, F.get(a.c)), { url: "#/c/" + a.c });
+  const gun = new Date().toISOString().slice(0, 10), yList = AL.filter(a => a.hedef > 0).map(a => ({ coin: a.c, tip: "alarm", seviye: a.hedef }));
+  for (const y of yaklasmaUyari(yList, c => F.get(c))) if (P.yakD?.[y.coin] !== gun) { P.yakD = { ...(P.yakD || {}), [y.coin]: gun }; await gonder(y.metin, { url: "#/c/" + y.coin }); } }
 // 24 saatlik değişim (komutlar ve sabah brifingi için, 10 dk'da bir)
 let d24 = {}; const gunluk24 = async () => { const o = {}, L = new Set(E.map(x => x.s)); for (const x of await iste("/api/v3/ticker/24hr?type=MINI")) if (L.has(x.symbol) && +x.openPrice > 0) o[tabanOf(x.symbol)] = +x.lastPrice / +x.openPrice - 1; d24 = o; };
 // Sabah brifingi (TR 09:00): rejim, gece hareketleri, funding uçları, açık sinyaller, kâğıt kasa
@@ -161,8 +165,18 @@ async function haftalik() { const y = new Date(Date.now() + 108e5), g = y.toISOS
 // Telegram komutları: yalnız TG_CHAT sohbetinden gelen mesajlara cevap (20 sn'de bir)
 let sonKom = 0;
 async function komutlar() { const T = process.env.TG_TOKEN, C = process.env.TG_CHAT; if (!T || !C || Date.now() - sonKom < 2e4) return; sonKom = Date.now();
-  const j = await js(`https://api.telegram.org/bot${T}/getUpdates?timeout=0&offset=${(P.tgOff || 0) + 1}`); for (const u of j.result || []) { P.tgOff = u.update_id; const m = u.message; if (!m?.text || String(m.chat.id) !== String(C)) continue;
-    const c = cevap(m.text, { F, D, P, rej, fng, kasa: kasaDeger(D, k => F.get(k)), KASA_BAS: KASA.BAS, ad: k => KURULUMLAR[k]?.ad || k, alarmlar: AL.map(a => alarmMetni(a)), d24, fund }); if (c) await gonder(c); } }
+  const j = await js(`https://api.telegram.org/bot${T}/getUpdates?timeout=0&offset=${(P.tgOff || 0) + 1}`);
+  const baglam = () => ({ F, D, P, rej, fng, kasa: kasaDeger(D, k => F.get(k)), KASA_BAS: KASA.BAS, ad: k => KURULUMLAR[k]?.ad || k, alarmlar: AL.map(a => alarmMetni(a)), d24, fund, mum: c => A.al(c + "USDT", "1d") || [] });
+  for (const u of j.result || []) { P.tgOff = u.update_id;
+    if (u.callback_query && String(u.callback_query.message?.chat?.id) === String(C)) {
+      const cq = u.callback_query, m = /^kom:(kasa|otopsi|brifing)$/.exec(cq.data || "");
+      await fetch(`https://api.telegram.org/bot${T}/answerCallbackQuery`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ callback_query_id: cq.id }), signal: AbortSignal.timeout(10000) }).catch(() => {});
+      if (m) { const c = cevap("/" + m[1], baglam()); if (c) await gonder(c); } continue;
+    }
+    const m = u.message; if (!m?.text || String(m.chat.id) !== String(C)) continue;
+    const c = cevap(m.text, baglam()); if (!c) continue;
+    if (/^\/karar\b/i.test(m.text.trim())) { await fetch(`https://api.telegram.org/bot${T}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: C, text: c, reply_markup: kararButonlari() }), signal: AbortSignal.timeout(12000) }).catch(() => {}); }
+    else await gonder(c); } }
 // Erken uyarı / şok (ℹ️, sinyal değil): BTC 15 dakikada ≤ −%3 → bildirim, 2 saatte en çok bir kez; site panelde P.sok ile şerit gösterir
 const btcIz = []; async function sok() { const p = F.get("BTC"); if (!(p > 0)) return; const t = Date.now(); btcIz.push([t, p]); while (btcIz.length && t - btcIz[0][0] > 9e5) btcIz.shift(); if (t - btcIz[0][0] < 6e5) return;
   const d = p / btcIz[0][1] - 1; if (d <= -0.03 && t - (P.sok?.t || 0) > 72e5) { P.sok = { t, d }; await gonder(`⚠️ Piyasa şoku: BTC 15 dakikada ${(d * 100).toFixed(1)}% · yeni alımda temkinli ol (bilgi, sinyal değil)`); } }
@@ -175,7 +189,8 @@ yaz(); await it(); let sonIt = Date.now(), sonYan = Date.now();
 const yeniKod = () => new Promise(r => process.env.GITHUB_SHA ? execFile("git", ["ls-remote", "origin", "refs/heads/main"], { timeout: 20000 }, (e, o) => r(!e && !!o && !o.startsWith(process.env.GITHUB_SHA))) : r(false));
 while (Date.now() - t0 < SURE) {
   await new Promise(r => setTimeout(r, 2000)); await dene("geniş evren", genis); await bosalt(); await alarmlar(); await sok(); await dene("komut", komutlar);
-  if (Date.now() - sonYan > 6e5) { sonYan = Date.now(); await yan(); const e = rej?.durum; guncelle(); if (e && e !== rej?.durum) await gonder(`Rejim değişti: ${e} → ${rej.durum}\n${rej.not}`); await ozet(); await haftalik(); await dene("sağlama", saglama); await dene("spot kasa", spotKasa); await dene("veri arşivi", veriArsivi); await dene("arşiv kopyası", arsivKopya); await dene("spot haber", spotHaber); }
+  if (Date.now() - sonYan > 6e5) { sonYan = Date.now(); await yan(); const e = rej?.durum; guncelle(); if (e && e !== rej?.durum) await gonder(`Rejim değişti: ${e} → ${rej.durum}\n${rej.not}`); await ozet(); await haftalik(); await dene("sağlama", saglama); await dene("spot kasa", spotKasa); await dene("veri arşivi", veriArsivi); await dene("arşiv kopyası", arsivKopya); await dene("spot haber", spotHaber);
+    if (!P.hbAt || Date.now() - P.hbAt > 216e5) { P.hbAt = Date.now(); const bp = await js("https://gist.githubusercontent.com/mfeyavuz-byte/1ed22561b2f2803380f3dfb99cda53e7/raw/feybot_paper.json?t=" + Date.now()).catch(() => null); const uy = caprazKalpAtisi([{ ad: "bistIQ", ts: bp?.lastRunAt || (bp?.equityLog?.at(-1)?.d ? Date.parse(bp.equityLog.at(-1).d + "T15:00:00Z") : 0), maxSaat: 72 }], Date.now()); if (uy.length) await gonder("💓 Çapraz Kalp Atışı\n" + uy.map(x => x.metin).join("\n")); } }
   if (Date.now() - sonIt > 3e5) { sonIt = Date.now(); arsivle(); yedekle(); await muhurIt(); yaz(); await it(); if (await yeniKod()) { console.log("yeni kod var"); break; } }
 }
 await bosalt(); await muhurIt(); yaz(); await it(); console.log(`bitti · ${cikti} yeni sinyal · ${hata} hata · akış ${akis}`); A.dur(); process.exit(0);

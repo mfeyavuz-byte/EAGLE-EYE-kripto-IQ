@@ -1,8 +1,8 @@
-// Telegram komutları (yalnız TG_CHAT sohbetinden): /fiyat · /sinyal · /karne · /kasa · /rejim · /alarm · /hesap · /otopsi · /brifing · /karar · /gunluk · /yardim
-import { gunlukEkle, gunlukKarne, hesapKomut, otopsiOzet } from "../docs/core/ek.mjs";
+// Telegram komutları (yalnız TG_CHAT sohbetinden): /fiyat · /sinyal · /karne · /kasa · /rejim · /alarm · /hesap · /otopsi · /brifing · /karar · /gunluk · /kiyas · /kayma · /mutabakat · /yardim
+import { gunlukEkle, gunlukKarne, hesapKomut, kasaMutabakat, kaymaKarne, kiyasKomut, otopsiOzet } from "../docs/core/ek.mjs";
 
 const f = p => (p == null ? "—" : +(+p).toPrecision(5)), y = v => `${v >= 0 ? "+" : "−"}%${Math.abs(v * 100).toFixed(1)}`;
-export const YARDIM = "Komutlar: /fiyat BTC · /sinyal · /karne · /kasa · /rejim · /alarm · /hesap · /otopsi · /brifing · /karar · /gunluk · /yardim";
+export const YARDIM = "Komutlar: /fiyat BTC · /sinyal · /karne · /kasa · /rejim · /alarm · /hesap · /otopsi · /brifing · /karar · /gunluk · /kiyas SOL AVAX · /kayma · /mutabakat · /yardim";
 // x: { F (coin→fiyat), D (defter), P? (panel), rej, fng, kasa (değer), KASA_BAS, ad (kurulum adı), alarmlar (metin listesi), d24 (coin→24s değişim), fund? }
 export function cevap(metin, x) {
   const parcalar = String(metin || "").trim().split(/\s+/), [k, a] = parcalar, kom = k.toLowerCase().replace(/@.*/, ""), coin = (a || "").toUpperCase().replace(/USDT$/, "");
@@ -43,6 +43,16 @@ export function cevap(metin, x) {
   if (kom === "/gunluk" || kom === "/günlük") {
     const P = x.P || (x.D._gunlukP ??= {});
     return /^ekle$/i.test(parcalar[1] || "") ? gunlukEkle(P, parcalar.slice(2).join(" ")) : gunlukKarne(P);
+  }
+  if (kom === "/kiyas" || kom === "/kıyas") {
+    const c1 = (parcalar[1] || "").toUpperCase().replace(/USDT$/, ""), c2 = (parcalar[2] || "").toUpperCase().replace(/USDT$/, "");
+    if (!c1 || !c2) return "Kullanım: /kiyas SOL AVAX";
+    return kiyasKomut(c1, c2, x.mum?.(c1), x.mum?.(c2), x.d24 || {});
+  }
+  if (kom === "/kayma") return kaymaKarne(x.P);
+  if (kom === "/mutabakat") {
+    const m = kasaMutabakat(x.D, c => x.F.get(c));
+    return m.ok ? `✅ Kasa mutabakatı tamam (fark ${m.fark >= 0 ? "+" : "−"}$${Math.abs(m.fark).toFixed(0)} · %${m.farkPct})` : m.metin;
   }
   if (kom === "/yardim" || kom === "/start" || kom === "/help") return YARDIM;
   return null;

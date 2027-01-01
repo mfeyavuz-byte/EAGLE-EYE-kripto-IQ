@@ -25,8 +25,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: "22" }
       - run: git clone -q --depth 1 https://github.com/mfeyavuz-byte/EAGLE-EYE-US-IQ.git ../abd-bot
       - run: SON=$(date -u +%F) node research/olc.mjs 1d 4h
@@ -44,8 +44,8 @@ jobs:
       IS: ${{ inputs.is || 'nobet' }}
       TF: ${{ matrix.tf }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: "22" }
       - run: git clone -q --depth 1 https://github.com/mfeyavuz-byte/EAGLE-EYE-US-IQ.git ../abd-bot
       - run: |
@@ -59,9 +59,9 @@ jobs:
     needs: parca
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with: { ref: main }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with: { node-version: "22" }
       - uses: actions/download-artifact@v4
         with: { path: parca }

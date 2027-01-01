@@ -82,3 +82,28 @@ test("OI × Funding × Fiyat matrisi: kaldirac, temizlik ve kisayigilma etiketle
   const e = etiketle(G, 55, { coin: "SOL", tf: "4h", t: 55 * 864e5, giris: 90, stop: 85, atr: 2 }, { gun: dusen, oi7: 0.18, funding: -0.0004 });
   assert.ok(e.includes("kisayigilma"));
 });
+
+test("kasaRiskOzet ve yarinKilitUyari", async () => {
+  const { kasaRiskOzet, yarinKilitUyari } = await import("../docs/core/ek.mjs");
+  const D = {
+    kasa: {
+      nakit: 5000,
+      hafta: { bas: 10000 },
+      poz: [
+        { coin: "BTC", tutar: 3000, giris: 100, stop: 90 },
+        { coin: "ETH", tutar: 2000, giris: 100, stop: 95 }
+      ]
+    }
+  };
+  const r = kasaRiskOzet(D, () => 100, (a, b) => (a === "ETH" && b === "BTC" ? 0.85 : 0));
+  assert.equal(r.riskPct, 4);
+  assert.equal(r.btcPct, 50);
+  assert.equal(r.frenKalan, 8);
+  assert.match(r.metin, /Risk: açık stop %4\.0\/6.*BTC-küme %50.*frene 8 puan/);
+
+  const now = Date.parse("2027-01-26T10:00:00Z");
+  const y = yarinKilitUyari({ ARB: [{ t: now + 12 * 36e5, p: 0.025 }], t: now }, now);
+  assert.match(y, /ARB %2\.5/);
+  assert.match(y, /Yarın FOMC faiz kararı \(27\.01\)/);
+  assert.equal(yarinKilitUyari({}, Date.parse("2027-01-10T10:00:00Z")), null);
+});

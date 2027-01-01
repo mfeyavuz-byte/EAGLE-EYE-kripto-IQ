@@ -25,7 +25,7 @@ import { createHash } from "node:crypto";
 import { muhurle } from "./muhur.mjs";
 import { hmmBtc } from "../docs/core/hmm.mjs";
 import { cevap } from "./komut.mjs";
-import { anomaliDenetle, caprazKalpAtisi, depegDenetle, kararButonlari, kasaMutabakat, yaklasmaUyari } from "../docs/core/ek.mjs";
+import { anomaliDenetle, caprazKalpAtisi, depegDenetle, kararButonlari, kasaMutabakat, kasaRiskOzet, kaymaKaydet, yaklasmaUyari, yarinKilitUyari } from "../docs/core/ek.mjs";
 // Alarmlar: depo değişkeni ALARMLAR (ör. "BTC fiyat< 45000; ETH rsi4h< 30"); durum panel.json'a özet anahtarla yazılır, seviyeler açığa çıkmaz
 const AL = alarmOku(process.env.ALARMLAR).map(a => ({ ...a, k: createHash("sha1").update(a.k).digest("hex").slice(0, 10) }));
 
@@ -129,7 +129,7 @@ async function bosalt() {
       vDene.delete(k); isleV(KV, c, tf, d, kor, vs); } catch (e) { hata++; console.log("vadeli:", s, tf, e.message); }
     ac.push(...r.ac.filter(a => likit.has(a.coin) && Date.now() - a.t0 < 9e5)); cikti += r.ac.length; }
   try { aday(); yarisIsle(D, Date.now()); } catch (e) { hata++; console.log("aday:", e.message); }
-  for (const a of ac) muhurle(P, a);
+  for (const a of ac) { muhurle(P, a); const fp = F.get(a.coin); if (a.giris > 0 && fp > 0 && Math.abs(fp / a.giris - 1) < 0.05) kaymaKaydet(P, { coin: a.coin, sinyalPx: a.giris, dolumPx: fp }); }
   bilBek.push(...ac); const gid = bilBek.filter(a => bildirHazir(a, Date.now(), SZ)); bilBek = bilBek.filter(a => !gid.includes(a));
   for (const a of gid) if (!susar(a) && gonderilir(a, P.bil, Date.now(), BILGI)) { P.bil[a.coin] = Date.now(); await gonder(satir(a, KURULUMLAR[a.kurulum].ad), { url: "#/c/" + a.coin }); }
 }
@@ -160,7 +160,8 @@ let d24 = {}; const gunluk24 = async () => { const o = {}, L = new Set(E.map(x =
 // Sabah brifingi (TR 09:00): rejim, gece hareketleri, funding uçları, açık sinyaller, kâğıt kasa
 async function ozet() { const g = new Date(Date.now() + 108e5).toISOString().slice(0, 10), s = new Date(Date.now() + 108e5).getUTCHours(); if (s < 9 || P.ozet === g) return; P.ozet = g; const v = kasaDeger(D, c => F.get(c)), y = D.kapali.filter(k => Date.now() - k.t1 < 864e5), yz = d => `${d >= 0 ? "+" : "−"}%${Math.abs(d * 100).toFixed(1)}`;
   const H = Object.entries(d24).sort((a, b) => b[1] - a[1]), Fu = Object.entries(fund).filter(([c]) => likit.has(c)).sort((a, b) => b[1] - a[1]), ac = D.acik.filter(a => a.tf === "4h" || a.tf === "1d").slice(-5).map(a => `${a.coin} ${a.tf}`).join(", ");
-  await gonder(`☀️ EAGLE EYE: kriptoIQ · sabah brifingi\n${rej?.durum ?? ""}${fng != null ? ` · korku-açgözlülük ${fng}` : ""}${d24.BTC != null ? ` · BTC 24s ${yz(d24.BTC)}` : ""}\nYükselen: ${H.slice(0, 3).map(([c, d]) => `${c} ${yz(d)}`).join(", ")}\nDüşen: ${H.slice(-3).reverse().map(([c, d]) => `${c} ${yz(d)}`).join(", ")}${Fu.length ? `\nFunding uçları: ${Fu.slice(0, 2).map(([c, f]) => `${c} %${(f * 100).toFixed(3)}`).join(", ")} · ${Fu.slice(-2).map(([c, f]) => `${c} %${(f * 100).toFixed(3)}`).join(", ")}` : ""}\nAçık sinyal ${D.acik.length}${ac ? ` (${ac})` : ""} · son 24 saatte kapanan ${y.length} (${y.filter(k => k.net > 0).length} kârlı)\nKâğıt kasa $${v.toFixed(0)} (%${((v / KASA.BAS - 1) * 100).toFixed(1)})`); }
+  const rk = kasaRiskOzet(D, c => F.get(c), kor).metin, yk = yarinKilitUyari(P.kilit, Date.now());
+  await gonder(`☀️ EAGLE EYE: kriptoIQ · sabah brifingi\n${rej?.durum ?? ""}${fng != null ? ` · korku-açgözlülük ${fng}` : ""}${d24.BTC != null ? ` · BTC 24s ${yz(d24.BTC)}` : ""}\nYükselen: ${H.slice(0, 3).map(([c, d]) => `${c} ${yz(d)}`).join(", ")}\nDüşen: ${H.slice(-3).reverse().map(([c, d]) => `${c} ${yz(d)}`).join(", ")}${Fu.length ? `\nFunding uçları: ${Fu.slice(0, 2).map(([c, f]) => `${c} %${(f * 100).toFixed(3)}`).join(", ")} · ${Fu.slice(-2).map(([c, f]) => `${c} %${(f * 100).toFixed(3)}`).join(", ")}` : ""}\nAçık sinyal ${D.acik.length}${ac ? ` (${ac})` : ""} · son 24 saatte kapanan ${y.length} (${y.filter(k => k.net > 0).length} kârlı)\nKâğıt kasa $${v.toFixed(0)} (%${((v / KASA.BAS - 1) * 100).toFixed(1)})${rk ? "\n" + rk : ""}${yk ? "\n" + yk : ""}`); }
 // Haftalık özet: pazartesi TR 09:00'dan sonra bir kez
 async function haftalik() { const y = new Date(Date.now() + 108e5), g = y.toISOString().slice(0, 10); if (y.getUTCDay() !== 1 || y.getUTCHours() < 9 || P.haftaG === g) return; const h = haftaOzet(P, Date.now()); if (h.sure < 5) return; P.haftaG = g; await gonder(haftaMetni(h)); }
 // Telegram komutları: yalnız TG_CHAT sohbetinden gelen mesajlara cevap (20 sn'de bir)

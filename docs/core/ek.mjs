@@ -227,3 +227,46 @@ export function kararButonlari() {
     { text: "☀️ Brifing", callback_data: "kom:brifing" }
   ]] };
 }
+
+// 16) Kâğıt kasa açık stop riski, BTC-küme maruziyeti ve haftalık −%8 fren mesafesi
+export function kasaRiskOzet(D, fiyatOf, korFn = null) {
+  const K = D?.kasa; if (!K) return { riskPct: 0, btcPct: 0, haftaD: 0, frenKalan: 8, metin: "" };
+  let acikVal = 0, riskUsd = 0, btcVal = 0;
+  for (const p of K.poz || []) {
+    if (!(p.tutar > 0 && p.giris > 0)) continue;
+    const f = +fiyatOf?.(p.coin) || p.giris;
+    const val = p.tutar * (f / p.giris);
+    acikVal += val;
+    if (p.stop > 0 && p.stop < p.giris) riskUsd += p.tutar * (p.giris - p.stop) / p.giris;
+    const btcKor = p.coin === "BTC" ? 1 : (korFn?.(p.coin, "BTC") ?? 0);
+    if (btcKor >= 0.7) btcVal += val;
+  }
+  const deger = Math.max(1, (K.nakit || 0) + acikVal);
+  const riskPct = +(riskUsd / deger * 100).toFixed(1);
+  const btcPct = +(btcVal / deger * 100).toFixed(0);
+  const haftaD = K.hafta?.bas > 0 ? +((deger / K.hafta.bas - 1) * 100).toFixed(1) : 0;
+  const frenKalan = Math.max(0, +(haftaD + 8).toFixed(1));
+  return {
+    riskPct, btcPct, haftaD, frenKalan,
+    metin: `🛡 Risk: açık stop %${riskPct.toFixed(1)}/6 · BTC-küme %${btcPct} · haftalık −%8 frene ${frenKalan} puan (bu hafta ${haftaD >= 0 ? "+" : "−"}%${Math.abs(haftaD).toFixed(1)})`
+  };
+}
+
+// 17) Önümüzdeki 48 saatte ≥ %1 cliff kilit açılımı + ertesi gün FOMC ön uyarısı
+const FOMC_2027 = ["2027-01-27", "2027-03-17", "2027-04-28", "2027-06-09", "2027-07-28", "2027-09-15", "2027-11-17"];
+export function yarinKilitUyari(kilitObj, now = Date.now()) {
+  const uy = [];
+  for (const [sym, arr] of Object.entries(kilitObj || {})) {
+    if (sym === "t" || !Array.isArray(arr)) continue;
+    for (const k of arr) {
+      if (k?.p >= 0.01 && k.t >= now && k.t <= now + 48 * 36e5) {
+        uy.push(`${sym} %${(k.p * 100).toFixed(1)}`);
+      }
+    }
+  }
+  const yarin = new Date(now + 864e5).toISOString().slice(0, 10);
+  const out = [];
+  if (uy.length) out.push(`🔓 48s kilit açılımı: ${uy.slice(0, 5).join(" · ")}`);
+  if (FOMC_2027.includes(yarin)) out.push(`📅 Yarın FOMC faiz kararı (${yarin.slice(8, 10)}.${yarin.slice(5, 7)})`);
+  return out.length ? out.join("\n") : null;
+}

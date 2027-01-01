@@ -27,7 +27,7 @@ Kaynak: abd-bot ve bist-bot'ta olup kriptoda olmayanlar + kriptoya özgü eksikl
 ## Kriptoya Özgü Veri ve Sinyaller
 - ✅ **Emir defteri derinliği** 🔬: ±%1 ve ±%2 alış-satış derinliği, büyük duvarlar. Binance `depth20` akışından gelir, yalnız coin sayfası açıkken. İnce defterde stop avı riski etiketi.
 - ✅ **Likidasyon akışı** 🔬: büyük uzun pozisyon tasfiyesi dalgası çoğu zaman dibi işaret eder. `forceOrder` akışı yerelde erişilebiliyor; GitHub sunucuları ABD'de olduğundan Binance vadeli engellenebilir, o yüzden yedek kaynak OKX.
-- ✅ **Açık pozisyon × funding × fiyat matrisi** 🔬: fiyat ↑ + açık pozisyon ↑ + funding aşırı = kaldıraçlı kalabalık (kaçın). Fiyat ↓ + açık pozisyon ↓ = temizlik (dip adayı). Parçaları hazır, birleşik etiket eksik.
+- ✅ **Açık pozisyon × funding × fiyat matrisi** 🔬: fiyat ↑ + açık pozisyon ↑ + funding aşırı = kaldıraçlı kalabalık (`kaldirac`). Fiyat ↓ + açık pozisyon ↓ = temizlik (`temizlik`). Fiyat ↓ + açık pozisyon ↑ + eksi funding = kısa yığılma / sıkışma adayı (`kisayigilma`). Üçü de `docs/core/etiket.mjs`'te aktif.
 - ✅ **Altcoin sezonu göstergesi** 🟢: BTC payı, ETH/BTC ve TOTAL3 yönü tek kartta. Rejim kartına eklenir.
 - ✅ **Sektör ısı haritası ve rotasyon** 🟢: L1, L2, DeFi, yapay zekâ, meme, RWA sepetlerinin 1 gün / 7 gün / 30 gün getirisi. Sektör etiketi CoinGecko kategorilerinden gelir.
 - ✅ **Korelasyon sınırı** 🔬: kâğıt kasada aynı kümeden (korelasyon > 0,8) en fazla 2 pozisyon. Alt coinler BTC ile birlikte düşer, çeşitlendirme sanılandan azdır.

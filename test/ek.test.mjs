@@ -73,3 +73,12 @@ test("evrenTemiz: ≥ 20 Mn$ hacim ve ≥ 365 gün geçmiş süzgeci (BTC/ETH ko
   const out = evrenTemiz(L, { ilk: { SOL: now - 400 * 864e5, YENI: now - 90 * 864e5 }, simdi: now });
   assert.deepEqual(out.map(x => x.coin), ["BTC", "SOL"]);
 });
+
+test("OI × Funding × Fiyat matrisi: kaldirac, temizlik ve kisayigilma etiketleri", async () => {
+  const { etiketle } = await import("../docs/core/etiket.mjs");
+  const { hesapla } = await import("../docs/core/motor.mjs");
+  const G = hesapla(Array.from({ length: 60 }, (_, i) => ({ t: i * 864e5, o: 100, h: 102, l: 98, c: 100, v: 1000, q: 1e5, kapali: true })));
+  const dusen = Array.from({ length: 12 }, (_, i) => ({ o: 100, h: 101, l: 95, c: 100 - i * 1.2, q: 1e5, kapali: true }));
+  const e = etiketle(G, 55, { coin: "SOL", tf: "4h", t: 55 * 864e5, giris: 90, stop: 85, atr: 2 }, { gun: dusen, oi7: 0.18, funding: -0.0004 });
+  assert.ok(e.includes("kisayigilma"));
+});

@@ -25,6 +25,7 @@ import { createHash } from "node:crypto";
 import { muhurle } from "./muhur.mjs";
 import { hmmBtc } from "../docs/core/hmm.mjs";
 import { cevap } from "./komut.mjs";
+import { depegDenetle } from "../docs/core/ek.mjs";
 // Alarmlar: depo değişkeni ALARMLAR (ör. "BTC fiyat< 45000; ETH rsi4h< 30"); durum panel.json'a özet anahtarla yazılır, seviyeler açığa çıkmaz
 const AL = alarmOku(process.env.ALARMLAR).map(a => ({ ...a, k: createHash("sha1").update(a.k).digest("hex").slice(0, 10) }));
 
@@ -87,7 +88,7 @@ const kor = (a, b) => { const g = c => A.al(c + "USDT", "1d")?.filter(m => m.kap
 Object.defineProperty(D, "kor", { value: kor, enumerable: false });
 async function dolar() { const j = await js("https://query1.finance.yahoo.com/v8/finance/chart/DX-Y.NYB?range=3mo&interval=1d"), c = j.chart.result[0].indicators.quote[0].close.filter(v => v > 0), n = c.length - 1, m = c.slice(-20).reduce((a, b) => a + b, 0) / 20; P.dxy = { yukari: c[n] > m && c[n] > c[n - 5], son: c[n] }; }
 async function degerler() { if (Date.now() - (P.mcapT || 0) < 216e5) return; const m = {}; for (const p of [1, 2]) for (const x of await js(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&per_page=250&page=${p}`)) m[x.symbol.toUpperCase()] ??= x.market_cap; P.mcap = m; P.mcapT = Date.now(); }
-const spreadler = async () => { for (const x of await iste("/api/v3/ticker/bookTicker")) { const a = +x.askPrice, b = +x.bidPrice; if (a > 0 && b > 0) sp.set(x.symbol, (a - b) / ((a + b) / 2)); } };
+const spreadler = async () => { const par = {}; for (const x of await iste("/api/v3/ticker/bookTicker")) { const a = +x.askPrice, b = +x.bidPrice; if (a > 0 && b > 0) { sp.set(x.symbol, (a - b) / ((a + b) / 2)); if (/^(USDC|FDUSD|TUSD)USDT$/.test(x.symbol)) par[x.symbol] = (a + b) / 2; } } P.depeg = depegDenetle(par); if (P.depeg.length && Date.now() - (P.depegT || 0) > 72e5) { P.depegT = Date.now(); await gonder(P.depeg.map(d => d.metin).join("\n") + " (bilgi, sinyal değil)"); } };
 const dene = async (ad, f) => { try { await f(); } catch (e) { hata++; console.log("veri:", ad, e.message || e); } };
 
 console.log("sunucu", await enHizli()); const E = await evren({ enCok: 80 }), sem = [...new Set([...E.map(x => x.s), "BTCUSDT", "ETHUSDT", ...D.acik.map(a => a.coin + "USDT"), ...AL.map(a => a.c + "USDT")])];
@@ -161,7 +162,7 @@ async function haftalik() { const y = new Date(Date.now() + 108e5), g = y.toISOS
 let sonKom = 0;
 async function komutlar() { const T = process.env.TG_TOKEN, C = process.env.TG_CHAT; if (!T || !C || Date.now() - sonKom < 2e4) return; sonKom = Date.now();
   const j = await js(`https://api.telegram.org/bot${T}/getUpdates?timeout=0&offset=${(P.tgOff || 0) + 1}`); for (const u of j.result || []) { P.tgOff = u.update_id; const m = u.message; if (!m?.text || String(m.chat.id) !== String(C)) continue;
-    const c = cevap(m.text, { F, D, rej, fng, kasa: kasaDeger(D, k => F.get(k)), KASA_BAS: KASA.BAS, ad: k => KURULUMLAR[k]?.ad || k, alarmlar: AL.map(a => alarmMetni(a)), d24 }); if (c) await gonder(c); } }
+    const c = cevap(m.text, { F, D, P, rej, fng, kasa: kasaDeger(D, k => F.get(k)), KASA_BAS: KASA.BAS, ad: k => KURULUMLAR[k]?.ad || k, alarmlar: AL.map(a => alarmMetni(a)), d24, fund }); if (c) await gonder(c); } }
 // Erken uyarı / şok (ℹ️, sinyal değil): BTC 15 dakikada ≤ −%3 → bildirim, 2 saatte en çok bir kez; site panelde P.sok ile şerit gösterir
 const btcIz = []; async function sok() { const p = F.get("BTC"); if (!(p > 0)) return; const t = Date.now(); btcIz.push([t, p]); while (btcIz.length && t - btcIz[0][0] > 9e5) btcIz.shift(); if (t - btcIz[0][0] < 6e5) return;
   const d = p / btcIz[0][1] - 1; if (d <= -0.03 && t - (P.sok?.t || 0) > 72e5) { P.sok = { t, d }; await gonder(`⚠️ Piyasa şoku: BTC 15 dakikada ${(d * 100).toFixed(1)}% · yeni alımda temkinli ol (bilgi, sinyal değil)`); } }

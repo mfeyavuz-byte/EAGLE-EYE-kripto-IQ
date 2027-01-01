@@ -59,6 +59,16 @@ export async function evren({ enAzHacim = 1e7, enCok = 80 } = {}) {
   return r.filter(x => evrenMi(x.symbol) && +x.quoteVolume >= enAzHacim && +x.lastPrice > 0)
     .map(x => ({ s: x.symbol, coin: tabanOf(x.symbol), fiyat: +x.lastPrice, deg: +x.lastPrice / +x.openPrice - 1, hacim: +x.quoteVolume })).sort((a, b) => b.hacim - a.hacim).slice(0, enCok);
 }
+// Temiz evren süzgeci (ölçüm = canlı): ≥ 20 Mn$ hacim + ≥ 365 gün geçmiş (ilk işlem tarihi biliniyorsa; BTC/ETH her zaman korunur)
+export function evrenTemiz(L, { ilk = {}, simdi = Date.now(), enAzHacim = 2e7, enAzGun = 365 } = {}) {
+  const minMs = enAzGun * 864e5;
+  return (L || []).filter(x => {
+    if (x.coin === "BTC" || x.coin === "ETH") return true;
+    if ((x.hacim || 0) < enAzHacim) return false;
+    const t0 = ilk?.[x.coin];
+    return !(t0 > 0) || simdi - t0 >= minMs;
+  });
+}
 // Spread (sıfır toplam kuralı 1): (satış − alış) / orta
 export async function spread(s) { const r = await iste(`/api/v3/ticker/bookTicker?symbol=${s}`), a = +r.askPrice, b = +r.bidPrice; return a > 0 && b > 0 ? (a - b) / ((a + b) / 2) : null; }
 

@@ -60,3 +60,16 @@ test("yaklasmaUyari, otopsiOzet, hesapKomut, gunluk, kiyas, kayma, mutabakat, ka
   assert.match(cevap("/kayma", x), /\+30\.0 bps/);
   assert.match(cevap("/mutabakat", x), /mutabakatı tamam/);
 });
+
+test("evrenTemiz: ≥ 20 Mn$ hacim ve ≥ 365 gün geçmiş süzgeci (BTC/ETH korunur)", async () => {
+  const { evrenTemiz } = await import("../docs/core/veri.mjs");
+  const now = Date.parse("2027-01-01T00:00:00Z");
+  const L = [
+    { coin: "BTC", hacim: 1e6 },
+    { coin: "SOL", hacim: 5e7 },
+    { coin: "YENI", hacim: 5e7 },
+    { coin: "INCE", hacim: 1.2e7 }
+  ];
+  const out = evrenTemiz(L, { ilk: { SOL: now - 400 * 864e5, YENI: now - 90 * 864e5 }, simdi: now });
+  assert.deepEqual(out.map(x => x.coin), ["BTC", "SOL"]);
+});
